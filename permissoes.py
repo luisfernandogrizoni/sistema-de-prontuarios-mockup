@@ -62,7 +62,7 @@ class Grupo:
 GRUPOS = (
     Grupo("Consultar", "busca", "azul", (
         Permissao("ver", "Ver triagens, internos, fichas e o início", "Todo mundo que entrou no sistema", todos=True),
-        Permissao("relatorios", "Ver e baixar relatórios", "Internos ativos por convênio e quem passou pela casa no ano", padrao=2),
+        Permissao("relatorios", "Ver e baixar relatórios", "Internos ativos por convênio e por mês, e quem passou pela casa no ano", padrao=2),
         Permissao("documentos", "Imprimir e baixar os documentos do acolhido", "Prontuário, declaração, pedido de exames e enxoval"),
     )),
     Grupo("Triagem e internação", "prancheta", "verde", (

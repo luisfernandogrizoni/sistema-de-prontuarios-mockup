@@ -168,7 +168,7 @@ def _internacao(id_):
 
 def _com_nomes():
     """Abrir ou baixar um relatório com a anonimização desligada (nome completo) ou com informações escolhidas fica dito na trilha."""
-    campos = [c for c in request.args.getlist("campos") + request.args.getlist("camposmes") if c.isalpha()][:14]
+    campos = [c for c in request.args.getlist("campos") + request.args.getlist("camposmes") + request.args.getlist("camposativosmes") if c.isalpha()][:14]
     return (" · com nomes completos" if request.args.get("nomes") == "completos" else "") + (f" · informações: {', '.join(campos)}" if campos else "")
 
 

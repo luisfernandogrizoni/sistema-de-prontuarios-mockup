@@ -15,7 +15,7 @@ Telas:
     /internacoes/<id>               ficha: dados, parcelas, outras internações, ações
     /internacoes/<id>/editar        abre o formulário certo (triagem ou prontuário) já preenchido
     /internacoes/<id>/envelope      marca se o prontuário em papel de quem recebeu baixa já voltou ao escritório
-    /relatorios                     relatórios (internos ativos por convênio; passaram pela casa no ano, com colunas
+    /relatorios                     relatórios (internos ativos por convênio e por mês; passaram pela casa no ano, com colunas
                                     opcionais por convênio e quem assina escolhido na própria tela)
     /cadastros/convenios            cadastro de convênios (nome, vagas, cor): um convênio novo aparece sozinho em
                                     formulários, vagas e relatórios
@@ -1722,8 +1722,9 @@ def apagar_registro(id):
 # Uma tela só, como a aba Imprimir da ficha: a caixa à esquerda escolhe os relatórios (e as opções deles) e o preview das folhas fica ao lado (static/impressao.js monta os endereços
 # a cada escolha). Quem manda é o endereço: ?itens=anual,contribuicoes,ativos-caps-ad (sem ?itens= vale o primeiro da lista) escolhe os relatórios; as opções são ?nomes=completos
 # (anonimização desligada), ?colunas=caps-ad,prefeitura (convênios como colunas do relatório do ano), ?mes=2026-08 (meses detalhados), ?camposmes= e ?campos= (informações das tabelas de
-# gente: internações do mês e internos ativos), ?ano= (o das contribuições) e ?emissor= (quem assina).
-PARAMETROS_DOS_RELATORIOS = ("nomes", "colunas", "mes", "campos", "camposmes", "ano", "emissor")
+# gente: internações do mês e internos ativos), ?ativosmes=2026-08 e ?camposativosmes= (os meses e as informações do relatório de internos ativos por mês; sem ?ativosmes= vale o mês de hoje),
+# ?ano= (o das contribuições) e ?emissor= (quem assina).
+PARAMETROS_DOS_RELATORIOS = ("nomes", "colunas", "mes", "campos", "camposmes", "ativosmes", "camposativosmes", "ano", "emissor")
 
 
 def _relatorios_disponiveis(hoje):
@@ -1731,6 +1732,7 @@ def _relatorios_disponiveis(hoje):
     itens = []
     if permissoes.pode("relatorios"):
         itens.append({"chave": "anual", "rotulo": f"Passaram pela casa em {hoje.year}", "nota": "todos os convênios", "tipo": ""})
+        itens.append({"chave": relatorios.CHAVE_POR_MES, "rotulo": "Internos ativos por mês", "nota": "quem estava internado em cada mês", "tipo": ""})
     if permissoes.pode("financeiro"):
         itens.append({"chave": "contribuicoes", "rotulo": "Contribuições recebidas", "nota": "relatório total do ano", "tipo": ""})
     if permissoes.pode("relatorios"):
@@ -1774,6 +1776,10 @@ def _documento_dos_relatorios(hoje, chaves):
             meses = relatorios.ler_meses(request.args.getlist("mes"), hoje)
             documentos_.append(relatorios.documento_anual(hoje, _colunas_do_relatorio_anual(hoje)[0], emissor, meses, anonimo, relatorios.ler_informacoes(request.args.getlist("camposmes"))))
             avisos.append(relatorios.aviso_do_resumo(relatorios.resumo_anual(hoje)))
+        elif chave == relatorios.CHAVE_POR_MES:
+            meses = relatorios.ler_meses_dos_ativos(request.args.getlist("ativosmes"), hoje)
+            documentos_.append(relatorios.documento_ativos_por_mes(hoje, meses, emissor, anonimo, relatorios.ler_informacoes(request.args.getlist("camposativosmes"))))
+            avisos.append(relatorios.aviso_dos_ativos_por_mes(meses, hoje))
         elif chave == "contribuicoes":
             ano = _ano_das_contribuicoes(hoje)
             documentos_.append(contribuicoes.documento_do_ano(ano, hoje, emissor, anonimo))
@@ -1801,6 +1807,9 @@ def pagina_relatorios():
     pedidas_ativos, pedidas_mes = _informacoes_pedidas(), relatorios.ler_informacoes(request.args.getlist("camposmes"))
     marcadas_ativos = list(relatorios.PADRAO_DOS_ATIVOS) if pedidas_ativos is None else pedidas_ativos
     marcadas_mes = list(relatorios.PADRAO_DO_MES) if pedidas_mes is None else pedidas_mes
+    meses_por_mes = relatorios.ler_meses_dos_ativos(request.args.getlist("ativosmes"), hoje)
+    pedidas_por_mes = relatorios.ler_informacoes(request.args.getlist("camposativosmes"))
+    marcadas_por_mes = list(relatorios.PADRAO_DOS_ATIVOS_POR_MES) if pedidas_por_mes is None else pedidas_por_mes
     funcionarios = [f for f in cadastros_.funcionarios() if f.ativo]
     financeiro = permissoes.pode("financeiro")
     return render_template(
@@ -1811,6 +1820,9 @@ def pagina_relatorios():
         anos_do_detalhe=relatorios.meses_disponiveis(hoje, set(meses)),
         grupos_ativos=relatorios.grupos_de_informacoes(set(marcadas_ativos)), padrao_ativos=",".join(relatorios.PADRAO_DOS_ATIVOS),
         grupos_mes=relatorios.grupos_de_informacoes(set(marcadas_mes)), padrao_mes=",".join(relatorios.PADRAO_DO_MES),
+        tem_por_mes=any(i["chave"] == relatorios.CHAVE_POR_MES for i in disponiveis), chave_por_mes=relatorios.CHAVE_POR_MES, anos_por_mes=relatorios.meses_com_ativos(hoje, set(meses_por_mes)),
+        mes_padrao_por_mes=f"{hoje.year}-{hoje.month:02d}",
+        grupos_por_mes=relatorios.grupos_de_informacoes(set(marcadas_por_mes)), padrao_por_mes=",".join(relatorios.PADRAO_DOS_ATIVOS_POR_MES),
         emissores=[(f.id, cadastros_.rotulo_do_emissor(f), cadastros_.sem_registro(f)) for f in funcionarios] if len(funcionarios) > 1 else [], emissor_escolhido=_emissor()[1],
         ano_das_contribuicoes=_ano_das_contribuicoes(hoje), anos_das_contribuicoes=contribuicoes.anos_disponiveis(hoje) if financeiro else [],
         imprimir_ao_abrir=bool(request.args.get("imprimir")) and bool(marcados))

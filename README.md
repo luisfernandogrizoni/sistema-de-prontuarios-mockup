@@ -56,7 +56,7 @@ Dados fictícios e a identidade genérica, *Casa Exemplo*.
 
 - Convênios cadastráveis, vagas por categoria, contribuições por faixa de valor, parcelas com a forma de pagamento (dinheiro ou Pix) e aviso de inadimplência. O Início e o
   relatório do ano mostram o total por forma de pagamento.
-- Relatórios (internos ativos por convênio, quem passou pela casa no ano, contribuições), com opção de mostrar só as iniciais.
+- Relatórios (internos ativos por convênio e por mês, quem passou pela casa no ano, contribuições), com opção de mostrar só as iniciais.
 - Painel inicial com indicadores, avisos e agenda; busca, filtros e páginas feitos no servidor.
 - Importação de histórico a partir de planilha, com simulação antes de gravar e relatório do que entrou e do que ficou para conferir.
 

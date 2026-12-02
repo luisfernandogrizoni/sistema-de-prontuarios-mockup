@@ -5,7 +5,7 @@
   Relatórios numa tela só, como a aba Imprimir da ficha: à esquerda a caixa que escolhe os relatórios (e, embaixo, as opções deles), à direita o preview das folhas.
   O que está escolhido vai no endereço (?itens=...&nomes=...&colunas=...): static/impressao.js monta o endereço do preview e do Word a cada escolha (veja o alto dele).
   Variáveis: itens (os relatórios que a pessoa pode pedir), marcados (as chaves escolhidas), chaves_ativos (os de internos ativos), tem_anual, anonimo, colunas, anos_do_detalhe,
-  grupos_* e padrao_* (informações das tabelas de gente), emissores/emissor_escolhido, ano_das_contribuicoes/anos_das_contribuicoes, mostrar_ativos, imprimir_ao_abrir.
+  tem_por_mes/chave_por_mes/anos_por_mes/mes_padrao_por_mes (o relatório de internos ativos por mês e os meses dele), grupos_* e padrao_* (informações das tabelas de gente), emissores/emissor_escolhido, ano_das_contribuicoes/anos_das_contribuicoes, mostrar_ativos, imprimir_ao_abrir.
 #}
 {% block titulo %}Relatórios{% endblock %}
 
@@ -59,6 +59,20 @@
       <button type="button" class="botao secundario pequeno voltar-padrao" data-restaurar>Voltar ao padrão</button>
     </div>
   </details>
+{% endmacro %}
+
+{% macro seletor_de_meses(nome, anos, padrao='') %}
+  {# os meses de cada ano, com quantos há em cada um (o mês sem ninguém fica desabilitado); com `padrao`, a escolha igual a ele não vai no endereço e nenhuma marcada pede "nenhum" #}
+  <div class="anos-detalhe" data-param-grupo="{{ nome }}"{% if padrao %} data-padrao="{{ padrao }}"{% endif %}>
+    {% for a in anos %}
+    <fieldset>
+      <legend><label><input type="checkbox" data-marca-grupo>{{ a.ano }}</label></legend>
+      <div class="meses-detalhe">
+        {% for m in a.meses %}<label><span><input type="checkbox" value="{{ m.chave }}"{{ ' checked' if m.marcado }}{{ ' disabled' if m.vazio }}>{{ m.nome }}</span><small>{{ m.total }}</small></label>{% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+  </div>
 {% endmacro %}
 
 {% block conteudo %}
@@ -129,19 +143,24 @@
             {% set meses_marcados = anos_do_detalhe | map(attribute='meses') | sum(start=[]) | selectattr('marcado') | list | length %}
             <details class="opcional interna"{{ ' open' if meses_marcados }}>
               <summary>Detalhar internações{% if meses_marcados %} ({{ meses_marcados }} {{ 'mês' if meses_marcados == 1 else 'meses' }}){% endif %}</summary>
-              <div class="anos-detalhe" data-param-grupo="mes">
-                {% for a in anos_do_detalhe %}
-                <fieldset>
-                  <legend><label><input type="checkbox" data-marca-grupo>{{ a.ano }}</label></legend>
-                  <div class="meses-detalhe">
-                    {% for m in a.meses %}<label><span><input type="checkbox" value="{{ m.chave }}"{{ ' checked' if m.marcado }}{{ ' disabled' if not m.total }}>{{ m.nome }}</span><small>{{ m.total }}</small></label>{% endfor %}
-                  </div>
-                </fieldset>
-                {% endfor %}
-              </div>
+              {{ seletor_de_meses('mes', anos_do_detalhe) }}
             </details>
             {{ informacoes('camposmes', grupos_mes, padrao_mes, 'Informações das internações detalhadas') }}
             {% endif %}
+          </div>
+          {% endif %}
+
+          {% if tem_por_mes %}
+          <div class="opcao-bloco" data-mostrar-com="{{ chave_por_mes }}"{{ ' hidden' if chave_por_mes not in marcados }}>
+            <p class="rotulo">Internos ativos por mês</p>
+            {% if anos_por_mes %}
+            {% set meses_marcados_por_mes = anos_por_mes | map(attribute='meses') | sum(start=[]) | selectattr('marcado') | list | length %}
+            <details class="opcional interna" open>
+              <summary>Meses ({{ meses_marcados_por_mes }} {{ 'escolhido' if meses_marcados_por_mes == 1 else 'escolhidos' }})</summary>
+              {{ seletor_de_meses('ativosmes', anos_por_mes, mes_padrao_por_mes) }}
+            </details>
+            {% endif %}
+            {{ informacoes('camposativosmes', grupos_por_mes, padrao_por_mes, 'Informações a mostrar') }}
           </div>
           {% endif %}
 

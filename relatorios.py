@@ -4,9 +4,10 @@ Relatórios do sistema, em Word e no navegador (veja documentos.py):
   * internos ativos por convênio (Caps AD, Prefeitura e os convênios que forem cadastrados) — o nome sai só
     com as iniciais (o padrão); quem pede pode desligar a anonimização e ver o nome completo (`anonimo=False`);
   * quantos internos passaram pela casa no ano — número geral, com colunas opcionais por convênio e, se a pessoa pedir, o detalhamento das internações
-    realizadas em cada mês escolhido (quem foi internado, em qual convênio, quando e como está), antes do mesmo resumo de sempre.
+    realizadas em cada mês escolhido (quem foi internado, em qual convênio, quando e como está), antes do mesmo resumo de sempre;
+  * internos ativos por mês — para cada mês escolhido, quantos internos estiveram na casa em algum dia dele e quem eram (convênio e data de internação).
 
-As tabelas de gente (internos ativos e internações do mês) mostram as informações que a pessoa escolher (INFORMACOES: CPF, endereço completo, só a
+As tabelas de gente (internos ativos, internações do mês e ativos por mês) mostram as informações que a pessoa escolher (INFORMACOES: CPF, endereço completo, só a
 cidade, bairro, telefone...); sem escolha vale o padrão de cada relatório.
 
 Este módulo decide o que entra em cada relatório; a aparência (timbre, tabelas, assinatura) é do documentos.py.
@@ -17,6 +18,8 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable
+
+from sqlalchemy.orm import selectinload
 
 import catalogo
 from documentos import ALTURA_PAGINA, MARGEM_LATERAL_PADRAO, N, Coluna, Documento, Pagina, Paragrafo, Tabela, Texto, Titulo, fecho
@@ -305,9 +308,17 @@ def meses_disponiveis(hoje, marcados=()):
     por_mes = {}
     for d in datas:
         por_mes[(d.year, d.month)] = por_mes.get((d.year, d.month), 0) + 1
+    return _anos_com_meses(por_mes, hoje, marcados)
+
+
+def _anos_com_meses(por_mes, hoje, marcados, manter_o_atual=False):
+    """Para as caixas de escolha de meses: os anos do mais novo ao mais antigo que tem alguém, cada um com os seus meses (até hoje), o `total` de cada mês (`por_mes`:
+    {(ano, mês): total}) e se está `marcado`. `vazio`: mês sem ninguém, que a caixa desabilita (com `manter_o_atual`, o mês de hoje nunca: é o que vale sem escolha)."""
     if not por_mes:
         return []
-    return [{"ano": ano, "meses": [{"chave": f"{ano}-{mes:02d}", "nome": MESES[mes - 1][:3], "total": por_mes.get((ano, mes), 0), "marcado": (ano, mes) in marcados}
+    atual = (hoje.year, hoje.month)
+    return [{"ano": ano, "meses": [{"chave": f"{ano}-{mes:02d}", "nome": MESES[mes - 1][:3], "total": por_mes.get((ano, mes), 0), "marcado": (ano, mes) in marcados,
+                                    "vazio": not por_mes.get((ano, mes), 0) and not (manter_o_atual and (ano, mes) == atual)}
                                    for mes in range(1, (hoje.month if ano == hoje.year else 12) + 1)]}
             for ano in range(hoje.year, min(a for a, _ in por_mes) - 1, -1)]
 
@@ -382,6 +393,110 @@ def blocos_dos_meses(meses, hoje, anonimo=True, informacoes_pedidas=None):
         else:
             blocos.append(Paragrafo([Texto("Nenhuma internação realizada neste mês.", italico=True)], "centro", antes=4))
     return blocos
+
+
+# ------------------------------------------------------------ internos ativos em cada mês
+# "Ativo no mês" = esteve internado em algum dia dele: foi internado até o último dia do mês e ainda estava na casa (ou saiu) a partir do primeiro. Conta pessoas, não
+# passagens: quem saiu e voltou no mesmo mês é uma linha só (a passagem mais recente). Só entra quem foi internado de fato (a triagem e a desistência não).
+CHAVE_POR_MES = "internos-por-mes"
+PADRAO_DOS_ATIVOS_POR_MES = ("convenio", "internacao")         # o que o pedido mostra: convênio e data de internação (a situação, se quiserem, vem pela caixa)
+
+
+def _fim_da_passagem(inicio, termino, status, hoje):
+    """O último dia em que se sabe que a pessoa esteve internada: hoje (quem está ativo), a data de saída, ou, se ela saiu sem data (ou com uma data anterior à da
+    internação, erro de digitação), o próprio dia da internação: só se sabe que estava na casa nele."""
+    if status == "ativo":
+        return hoje
+    return min(termino, hoje) if termino and termino >= inicio else inicio
+
+
+def _meses_da_passagem(inicio, termino, status, hoje):
+    """Os (ano, mês) em que a passagem esteve na casa, do mês da internação ao da saída (ou ao de hoje)."""
+    fim = _fim_da_passagem(inicio, termino, status, hoje)
+    ano, mes = inicio.year, inicio.month
+    while (ano, mes) <= (fim.year, fim.month):
+        yield ano, mes
+        ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+
+
+def meses_com_ativos(hoje, marcados=()):
+    """Os anos e meses em que havia alguém internado (até hoje), para escolher o que listar: o mesmo desenho de `meses_disponiveis`, com `total` = quantas pessoas
+    estiveram internadas no mês. O mês de hoje está sempre disponível (é o que vale sem escolha)."""
+    passagens = db.session.execute(db.select(Internacao.pessoa_id, Internacao.inicio, Internacao.termino, Internacao.status).filter(
+        Internacao.status.in_(STATUS_INTERNACAO), Internacao.inicio.is_not(None), Internacao.inicio <= hoje)).all()
+    pessoas_por_mes = {}
+    for pessoa_id, inicio, termino, status in passagens:
+        for mes in _meses_da_passagem(inicio, termino, status, hoje):
+            pessoas_por_mes.setdefault(mes, set()).add(pessoa_id)
+    return _anos_com_meses({mes: len(pessoas) for mes, pessoas in pessoas_por_mes.items()}, hoje, marcados, manter_o_atual=True)
+
+
+def ler_meses_dos_ativos(textos, hoje):
+    """Os meses pedidos em ?ativosmes=2026-08&ativosmes=2026-09 (veja ler_meses). Sem nenhum pedido vale o mês de hoje; "nenhum" (ou só valores que não valem) é nenhum mês."""
+    return ler_meses(textos, hoje) if textos else [(hoje.year, hoje.month)]
+
+
+def ativos_no_mes(ano, mes, hoje, anonimo=True, chaves=PADRAO_DOS_ATIVOS_POR_MES):
+    """Quem esteve internado no mês, em ordem alfabética do nome: `quem` (iniciais ou nome), `convenio` (sempre: a conta por convênio precisa dele) e as informações de
+    `chaves`. Uma linha por pessoa: a passagem mais recente dela no mês."""
+    infos = informacoes(chaves)
+    primeiro, proximo = _limites_do_mes(ano, mes)
+    candidatas = db.session.execute(db.select(Internacao).options(selectinload(Internacao.pessoa)).filter(
+        Internacao.status.in_(STATUS_INTERNACAO), Internacao.inicio.is_not(None), Internacao.inicio < proximo, Internacao.inicio <= hoje,
+        db.or_(Internacao.status == "ativo", Internacao.termino >= primeiro, Internacao.inicio >= primeiro))).scalars().all()
+    por_pessoa = {}
+    for i in candidatas:
+        if _fim_da_passagem(i.inicio, i.termino, i.status, hoje) < primeiro:
+            continue                                                 # saiu antes do mês começar
+        atual = por_pessoa.get(i.pessoa_id)
+        if atual is None or (i.inicio, i.id) > (atual.inicio, atual.id):
+            por_pessoa[i.pessoa_id] = i
+    registros = sorted(por_pessoa.values(), key=lambda i: _chave_de_ordem(i.pessoa.nome))
+    cadastro = catalogo.atual()
+    return [{"quem": nome_no_relatorio(i.pessoa, anonimo), "convenio": cadastro.nome_na_tela(i.convenio) or SEM_DADO, **{x.chave: x.valor(i, hoje) for x in infos}}
+            for i in registros]
+
+
+def aviso_dos_ativos_por_mes(meses, hoje):
+    """Texto de alerta para a tela (nunca vai para o documento), ou '' quando está tudo certo: quem saiu sem data de saída só aparece no mês da internação (não dá para saber
+    até quando ficou), então os meses seguintes à internação dessas pessoas podem estar com gente a menos."""
+    if not meses:
+        return ""
+    ano, mes = meses[-1]
+    n = db.session.execute(db.select(db.func.count()).select_from(Internacao).filter(
+        Internacao.status == "inativo", Internacao.termino.is_(None), Internacao.inicio.is_not(None), Internacao.inicio < _limites_do_mes(ano, mes)[0],
+        Internacao.inicio <= hoje)).scalar()
+    if not n:
+        return ""
+    return (f"{n} {'pessoa saiu' if n == 1 else 'pessoas saíram'} sem data de saída registrada e só {'aparece' if n == 1 else 'aparecem'} no mês da internação: "
+            f"os meses seguintes podem estar com gente a menos. Preencha a data de saída nas fichas (veja os avisos da tela inicial).")
+
+
+def documento_ativos_por_mes(hoje, meses, emissor=None, anonimo=True, informacoes_pedidas=None):
+    """Para cada mês de `meses` ([(ano, mês)], veja ler_meses_dos_ativos): o título com quantos internos ativos havia, a conta por convênio e a tabela de quem eram."""
+    infos = informacoes(PADRAO_DOS_ATIVOS_POR_MES if informacoes_pedidas is None else informacoes_pedidas)
+    paisagem = _em_paisagem(infos)
+    blocos = [*([Pagina(paisagem=True)] if paisagem else []), Titulo("RELATÓRIO DE INTERNOS ATIVOS POR MÊS", tamanho=15),
+              Paragrafo(["Relação dos acolhidos que estiveram em tratamento nesta Comunidade Terapêutica em algum dia de cada mês abaixo."], "justificado", depois=6)]
+    if not meses:
+        blocos.append(Paragrafo([Texto("Nenhum mês escolhido. Marque os meses na caixa Opções.", italico=True)], "centro", antes=10))
+    for ano, mes in meses:
+        itens = ativos_no_mes(ano, mes, hoje, anonimo, [x.chave for x in infos])
+        n = len(itens)
+        parcial = f" (até {hoje:%d/%m})" if (ano, mes) == (hoje.year, hoje.month) else ""
+        blocos.append(Paragrafo([N(f"{MESES[mes - 1].capitalize()} de {ano}{parcial} – {n} {'interno ativo' if n == 1 else 'internos ativos'}")],
+                                antes=16, depois=3, tamanho=12, unido_ao_proximo=True))
+        por_convenio = {}
+        for i in itens:
+            por_convenio[i["convenio"]] = por_convenio.get(i["convenio"], 0) + 1
+        if por_convenio:
+            blocos.append(Paragrafo(["Por convênio: " + " · ".join(f"{nome} {q}" for nome, q in sorted(por_convenio.items(), key=lambda par: (-par[1], par[0]))) + "."],
+                                    tamanho=11, depois=6, unido_ao_proximo=True))
+            blocos.append(_tabela_de_pessoas(itens, infos, anonimo, LARGURA_PAISAGEM if paisagem else None))
+        else:
+            blocos.append(Paragrafo([Texto("Nenhum interno ativo neste mês.", italico=True)], "centro", antes=4))
+    blocos += fecho(hoje, emissor)
+    return Documento(nome_arquivo=f"Relatório de internos ativos por mês - {hoje:%d-%m-%Y}", titulo="Relatório de internos ativos por mês", blocos=blocos)
 
 
 # ------------------------------------------------------------ o que a página de relatórios mostra
