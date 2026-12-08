@@ -65,27 +65,7 @@
   <p class="rodape"><span id="mostrando"></span><span class="ponto">·</span><span id="atualizado"></span></p>
 </main>
 
-<!-- janela que aparece ao escolher "Admitido" -->
-<dialog id="admitir">
-  <form method="dialog" id="form-admitir">
-    <h2>Admitir <span id="admitir-nome"></span></h2>
-    <div class="grade">
-      <label class="c3">Internado em *<input type="date" name="inicio" required></label>
-      <label class="c3">Horário<input type="time" name="hora_internacao"></label>
-      <label class="c3" id="campo-convenio">Convênio *
-        <select name="convenio">
-          <option value="">—</option>
-          {% for valor, rotulo in convenios %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
-        </select></label>
-      <label class="c3">Valor (R$)<input type="number" step="0.01" min="0" name="contribuicao_valor"></label>
-    </div>
-    <p class="erro" id="admitir-erro"></p>
-    <div class="botoes">
-      <button class="botao secundario" value="cancelar" formnovalidate>Cancelar</button>
-      <button class="botao" value="confirmar">Admitir</button>
-    </div>
-  </form>
-</dialog>
+{% include "_janela_admitir.html" %}
 
 <!-- janela que aparece ao marcar a data da internação -->
 <dialog id="imprimir-triagem">
@@ -100,6 +80,7 @@
 </dialog>
 
 <script src="{{ url_for('static', filename='tabela.js') }}"></script>
+<script src="{{ url_for('static', filename='acoes.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
   const NOVO = {{ novo | tojson }};
   const IMPRIMIR = {{ imprimir | tojson }};     // 1 = a internação acabou de ser marcada: pergunta se imprime exames e enxoval
@@ -113,33 +94,6 @@
     aviso.className = "aviso" + (erro ? " erro" : "");
     aviso.replaceChildren(...partes);
     aviso.hidden = false;
-  }
-
-  async function enviarStatus(item, dados) {
-    const r = await fetch(`/triagens/${item.id}/status`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados),
-    });
-    return [r.ok, await r.json()];
-  }
-
-  // pergunta data de internação (e convênio, se ainda "A definir") antes de admitir
-  function perguntarAdmissao(item) {
-    const dialogo = document.getElementById("admitir");
-    const form = document.getElementById("form-admitir");
-    form.reset();
-    document.getElementById("admitir-nome").textContent = item.nome;
-    document.getElementById("admitir-erro").textContent = "";
-    // sugestão: a data agendada (se houver); quem confirma é a pessoa
-    form.inicio.value = item.agendada || new Date().toISOString().slice(0, 10);
-    form.hora_internacao.value = item.hora_agendada || "";
-    document.getElementById("campo-convenio").hidden = item.convenio_definido;
-    form.convenio.required = !item.convenio_definido;
-    dialogo.showModal();
-    return new Promise(resolve => {
-      dialogo.addEventListener("close", () => {
-        resolve(dialogo.returnValue === "confirmar" ? Object.fromEntries(new FormData(form)) : null);
-      }, { once: true });
-    });
   }
 
   // internação marcada: oferece imprimir o pedido de exames e o enxoval (também ficam na página inicial e na ficha)
@@ -202,10 +156,7 @@
     return caixa;
   }
 
-  function hojeIso() {                           // data de hoje NO FUSO LOCAL (toISOString usaria UTC)
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }
+  const hojeIso = Acoes.hojeIso;
 
   function seletorStatus(item) {
     // quem só admite (a enfermeira, do polo Saúde) escolhe entre a situação de agora e "Admitido"; quem mexe nas triagens escolhe qualquer situação
@@ -216,28 +167,20 @@
     const opcoes = soAdmite ? [[item.status, item.status_txt], ["ativo", "Admitido → internos"]] : OPCOES;
     for (const [valor, rotulo] of opcoes) sel.add(new Option(rotulo, valor, false, valor === item.status));
     sel.addEventListener("change", async () => {
-      let dados = { status: sel.value };
+      let resposta;
       if (sel.value === "ativo") {
-        const extra = await perguntarAdmissao(item);
-        if (!extra) { sel.value = item.status; return; }       // cancelou
-        dados = { ...dados, ...extra };
-      }
-      const [ok, resp] = await enviarStatus(item, dados);
-      if (!ok) {
-        sel.value = item.status;
-        mostrarAviso([`Não foi possível mudar a situação de ${item.nome}: ${Object.values(resp.erros).join(" ")}`], true);
-        return;
-      }
-      if (resp.status === "ativo") {
-        mostrarAviso([`${item.nome} foi admitido e já está na lista de internos. `,
-                      link("Completar o prontuário", resp.editar), " · ", link("ver ficha", resp.ficha)]);
-      } else if (resp.status === "rejeitado") {
-        mostrarAviso([`${item.nome} foi marcado como rejeitado na triagem. `,
-                      ...(resp.acolhimento ? [link("Escrever o parecer da rejeição", resp.acolhimento), " · "] : ["A assistente social precisa escrever o parecer. "]),
-                      link("ver ficha", resp.ficha)]);
+        resposta = await Acoes.admitir(item);                    // a janela envia e mostra o motivo se o servidor recusar
+        if (!resposta) { sel.value = item.status; return; }       // cancelou
       } else {
-        mostrarAviso([`Situação de ${item.nome} alterada para "${sel.selectedOptions[0].text}".`]);
+        const [ok, resp] = await Acoes.mudarSituacao(item, sel.value);
+        if (!ok) {
+          sel.value = item.status;
+          mostrarAviso([`Não foi possível mudar a situação de ${item.nome}: ${Acoes.textoDosErros(resp)}`], true);
+          return;
+        }
+        resposta = resp;
       }
+      mostrarAviso(Acoes.nos(Acoes.avisoDaSituacao(item, resposta, sel.selectedOptions[0].text, { podeEditar: PODE.internacao })));
       sel.className = "seletor " + sel.value;
       tabela.carregar();
     });

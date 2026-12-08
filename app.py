@@ -12,7 +12,8 @@ Telas:
                                     e pergunta se o prontuário em papel já voltou ao escritório (avisos.py cobra);
                                     a busca, os filtros, a ordem e as páginas são feitos no servidor (busca_de_internos.py)
     /prontuario/novo                formulário do prontuário (?pessoa=<id> = paciente já cadastrado)
-    /internacoes/<id>               ficha: dados, parcelas, outras internações, ações
+    /internacoes/<id>               ficha: dados, parcelas, outras internações e as ações da situação da pessoa (admitir, dar baixa, mudar a situação,
+                                    registrar contato), com as mesmas janelas das listas (static/acoes.js)
     /internacoes/<id>/editar        abre o formulário certo (triagem ou prontuário) já preenchido
     /internacoes/<id>/envelope      marca se o prontuário em papel de quem recebeu baixa já voltou ao escritório
     /relatorios                     relatórios (internos ativos por convênio e por mês; passaram pela casa no ano, com colunas
@@ -128,7 +129,7 @@ import totp
 import versoes
 from avisos import dias_de_espera, gerar_avisos, tempo_decorrido
 from banco import arquivo_ultimo_backup
-from modelos import (ENVELOPE_RECEBIDO, FORMAS_DE_PAGAMENTO, STATUS_INTERNACAO, STATUS_TRIAGEM, AvisoDispensado, Convenio, Funcionario,
+from modelos import (ENVELOPE_RECEBIDO, FORMAS_DE_PAGAMENTO, STATUS, STATUS_INTERNACAO, STATUS_TRIAGEM, AvisoDispensado, Convenio, Funcionario,
                      Internacao, NivelAcesso, Parcela, Pessoa, Usuario, db)
 from migracoes import migrar
 from prontuario import (calcular_idade, faixas_do_particular, fmt_data, fmt_reais, gerar_docx, ler_data, montar_documento,
@@ -662,7 +663,7 @@ def mudar_status(id):
 def pagina_fila():
     hoje = date.today()
     return render_template("fila.html", retrato=fila.resumo(hoje=hoje), hoje=hoje, resultados=fila.RESULTADOS, com_retorno=sorted(fila.COM_RETORNO),
-                           pode_admitir=permissoes.pode("internacao"))
+                           convenios=catalogo.atual().para_escolher(""))
 
 
 def _nome_de_quem_ligou():
@@ -683,6 +684,8 @@ def registrar_contato_fila(id):
         rotulo = fila.RESULTADOS[resultado][0]
         auditoria.registrar("fila.contato", "internacao", id, internacao.pessoa_id, f"resultado: {rotulo.lower()}")
         flash(f"Contato com {internacao.pessoa.nome} registrado: {rotulo.lower()}." + (" Saiu da lista de espera (desistência)." if resultado == "desistiu" else ""))
+    if request.form.get("voltar") == "ficha":                              # registrado de dentro do prontuário: continua nele
+        return redirect(url_for("ficha", id=id) + "#aba-resumo")
     return redirect(url_for("pagina_fila") + ("" if not erros and resultado == "desistiu" else f"#fila-{id}"))       # (quem desistiu saiu da fila: não há linha para voltar a ela)
 
 
@@ -880,7 +883,11 @@ def ficha(id):
                            baixar=request.args.get("baixar", type=int), titulos_de_anexo=anexos.TITULOS_SUGERIDOS, rotulos_das_areas=anexos.AREAS,
                            areas_de_anexo=[(chave, rotulo) for chave, rotulo in anexos.AREAS.items() if _pode_anexar_na_area(chave)],
                            limite_do_anexo=anexos.LIMITE_DO_ARQUIVO,
-                           passagens=passagens, n_passagens=len(p.passagens))
+                           passagens=passagens, n_passagens=len(p.passagens),
+                           # as ações sobre a pessoa (admitir, dar baixa, registrar contato): as mesmas janelas das listas
+                           convenios=catalogo.atual().para_escolher(""), motivos=servicos.MOTIVOS, hoje=hoje,
+                           resultados=fila.RESULTADOS, com_retorno=sorted(fila.COM_RETORNO), status_triagem=[(s, STATUS[s]) for s in STATUS_TRIAGEM],
+                           sem_categoria=fila.SEM_CATEGORIA)
 
 
 @app.get("/pessoas/<int:id>/prontuario")
@@ -926,7 +933,10 @@ def _passagens_da_pessoa(pessoa, atual, hoje, itens=None):
         fim = o.termino or (hoje if o.status == "ativo" else None)
         dias = (fim - o.inicio).days if n and o.inicio and fim and fim >= o.inicio else None
         espera, atrasado = dias_de_espera(o)
-        passagens.append({"o": o, "aberta": o.id == atual.id, "prefixo": "" if o.id == atual.id else f"p{o.id}-", "numero": n,
+        em_aberto = o.status in servicos.TRIAGEM_EM_ABERTO
+        passagens.append({"o": o, "em_aberto": em_aberto, "fila": fila.lugar_na_fila(o, hoje),
+                          "marcada_passou": em_aberto and bool(o.internacao_agendada) and o.internacao_agendada < hoje,
+                          "aberta": o.id == atual.id, "prefixo": "" if o.id == atual.id else f"p{o.id}-", "numero": n,
                           "rotulo": f"Passagem {n}" if n else "Triagem", "periodo": _periodo_do_registro(o), "duracao": _duracao(dias) if dias is not None else "",
                           "previsao": previsao_termino(o.inicio, o.tratamento_ate) if o.inicio else None,
                           "acolhimento": _resumo_do_acolhimento(o), "saude": _resumo_da_saude(o), "alta": _resumo_da_alta(o),

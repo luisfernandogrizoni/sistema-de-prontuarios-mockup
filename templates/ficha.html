@@ -97,6 +97,11 @@
   .situacao { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-size: .88rem; color: var(--neutro); margin-top: 3px; }
   .area-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
   .area-acoes form { margin: 0; display: flex; gap: 8px; }
+  /* a linha da lista de espera tem mais o que dizer: o texto usa a largura toda e os botões vêm embaixo */
+  .area-linha.em-bloco .area-info { flex-basis: 100%; align-items: flex-start; }
+  .area-linha.em-bloco .area-acoes { margin-left: 0; padding-left: 48px; width: 100%; }
+  .nota-fila { margin: 6px 0 0; font-size: .88rem; color: var(--neutro); }
+  .telefones-fila { list-style: none; margin: 4px 0 0; padding: 0; font-size: .88rem; color: var(--neutro); }
   .acoes-cartao { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
   .acoes-cartao form { margin: 0; }
   .situacao-cartao { margin: 0; }
@@ -159,6 +164,7 @@
     .faixa-passagens button { min-width: 148px; }
     .abas-prontuario a.aba { padding: 11px 11px; }
     .area-acoes { margin-left: 0; width: 100%; }
+    .area-linha.em-bloco .area-acoes { padding-left: 0; }
       }
   @media print {
     .forma-celula { display: none !important; }
@@ -179,6 +185,7 @@
   {% with msgs = get_flashed_messages() %}
     {% if msgs %}<ul class="mensagens">{% for m in msgs %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% endwith %}
+  <div id="aviso" class="aviso" role="status" hidden></div>       {# o que uma ação daqui acabou de fazer (static/acoes.js) #}
 
   {# ---------------------------------------------------------------- uma "visão" por passagem (ou triagem): o cabeçalho, a faixa de passagens e as abas. Só a do endereço aberto aparece; a faixa troca de uma para a outra #}
   {% for r in passagens %}
@@ -208,6 +215,8 @@
         </p>
         <p class="ids"><strong>Prontuário nº {{ p.id }}</strong> · {% if o.numero_da_passagem %}passagem {{ o.numero_da_passagem }} de {{ n_passagens }}{% else %}triagem{% endif %} · registro nº {{ o.id }}</p>
         {% set alertas = [] %}
+        {% if r.fila %}{% set _ = alertas.append(('Há vaga: é a vez de ligar' if r.fila.a_vez else ('Falta o convênio para entrar na fila' if r.fila.categoria == sem_categoria else r.fila.entrada.posicao ~ 'º na fila de ' ~ r.fila.categoria), 'vermelho' if r.fila.a_vez else 'azul', 'fila')) %}{% endif %}
+        {% if r.marcada_passou %}{% set _ = alertas.append(('A internação marcada para ' ~ (o.internacao_agendada | data) ~ ' já passou', 'vermelho', 'datas')) %}{% endif %}
         {% if o.status == 'inativo' and o.envelope == 'pendente' %}{% set _ = alertas.append(('Prontuário em papel na casa de acolhida' ~ (' · saiu ' ~ r.envelope_tempo if r.envelope_tempo else ''), 'vermelho' if r.envelope_atrasado else 'amarelo', 'envelope')) %}{% endif %}
         {% if ac.estado != 'finalizado' and o.status in ('em_admissao', 'lista_espera', 'ativo') %}{% set _ = alertas.append(('Acolhimento social ' ~ ('em andamento' if ac.estado == 'rascunho' else 'não iniciado'), 'amarelo', 'acolhimento')) %}{% endif %}
         {% if al is not none and al.estado != 'finalizado' %}{% set _ = alertas.append(('Relatório de alta ' ~ ('em andamento' if al.estado == 'rascunho' else 'não escrito'), 'amarelo', 'alta')) %}{% endif %}
@@ -215,18 +224,37 @@
         {% if o.a_conferir and pode('conferir') %}{% set _ = alertas.append(('Registro importado a conferir', 'azul', 'conferir')) %}{% endif %}
         {% if alertas %}<ul class="alertas" aria-label="Pontos de atenção">{% for texto, cor, ancora in alertas %}<li><a class="alerta {{ cor }}" href="#{{ pre ~ ancora }}">{{ texto }}</a></li>{% endfor %}</ul>{% endif %}
       </div>
-      {# cada botão aparece só para quem o nível de acesso permite (permissoes.py) #}
+      {# O que dá para fazer com a pessoa NA SITUAÇÃO DELA: o mesmo que nas listas, com as mesmas janelas (static/acoes.js). Cada botão aparece só para quem o
+         nível de acesso permite (permissoes.py). Quem tem a triagem em andamento é admitido daqui; quem está ativo recebe baixa daqui; a situação muda no "Mais". #}
+      {% set admitir_agora = r.em_aberto and pode('admitir') %}
+      {% set muda_situacao = o.e_triagem and pode('triagem') %}
+      {% set nova_triagem_ok = pode('triagem') and not r.em_aberto %}      {# não se abre uma segunda triagem por cima da que está em andamento #}
+      {% set novos = pode('internacao') or nova_triagem_ok %}
       <div class="acoes">
-        {% if pode('triagem' if o.e_triagem else 'internacao') %}<a class="botao" href="{{ url_for('editar_internacao', id=o.id) }}">Editar</a>{% endif %}
-        {% if pode('internacao', 'triagem', 'excluir') %}
+        {% if admitir_agora %}<button type="button" class="botao" data-admitir='{{ o.para_acao() | tojson }}'><svg class="icone"><use href="#i-ok"/></svg>Admitir</button>{% endif %}
+        {% if pode('triagem' if o.e_triagem else 'internacao') %}<a class="botao{{ ' secundario' if admitir_agora }}" href="{{ url_for('editar_internacao', id=o.id) }}">Editar</a>{% endif %}
+        {% if o.status == 'ativo' and pode('baixa') %}<button type="button" class="botao secundario" data-baixa='{{ o.para_acao() | tojson }}'><svg class="icone"><use href="#i-saida"/></svg>Dar baixa</button>{% endif %}
+        {% if muda_situacao or novos or pode('excluir') %}
         <details class="mais">
           <summary class="botao secundario"><svg class="icone"><use href="#i-pontos"/></svg>Mais</summary>
           <div class="menu-mais">
-            {% if pode('internacao') %}<a href="{{ url_for('formulario', pessoa=p.id) }}"><svg class="icone"><use href="#i-casa"/></svg>Nova internação desta pessoa</a>{% endif %}
-            {% if pode('triagem') %}<a href="{{ url_for('nova_triagem', pessoa=p.id) }}"><svg class="icone"><use href="#i-prancheta"/></svg>Nova triagem desta pessoa</a>{% endif %}
+            {% if muda_situacao %}
+              <span class="mini-rotulo">Mudar a situação</span>
+              {% for status, rotulo, pergunta in (('em_admissao', 'Voltar para em admissão', ''), ('lista_espera', 'Passar para a lista de espera', ''),
+                                                  ('desistiu', 'Registrar desistência', 'Registrar a desistência de ' ~ p.nome ~ '?'),
+                                                  ('rejeitado', 'Rejeitar na triagem', 'Registrar a rejeição de ' ~ p.nome ~ ' na triagem? A assistente social escreve o porquê.')) if status != o.status %}
+              <button type="button" data-situacao="{{ status }}" data-item='{{ o.para_acao() | tojson }}'{% if pergunta %} data-confirmar="{{ pergunta }}"{% endif %}>{{ rotulo }}</button>
+              {% endfor %}
+              {% if not r.em_aberto and pode('admitir') %}<button type="button" data-admitir='{{ o.para_acao() | tojson }}'>Admitir (vira internação)</button>{% endif %}
+            {% endif %}
+            {% if novos %}
+              {% if muda_situacao %}<hr>{% endif %}
+              {% if pode('internacao') %}<a href="{{ url_for('formulario', pessoa=p.id) }}"><svg class="icone"><use href="#i-casa"/></svg>Nova internação desta pessoa</a>{% endif %}
+              {% if nova_triagem_ok %}<a href="{{ url_for('nova_triagem', pessoa=p.id) }}"><svg class="icone"><use href="#i-prancheta"/></svg>Nova triagem desta pessoa</a>{% endif %}
+            {% endif %}
             {% if pode('excluir') %}
-            {% if pode('internacao', 'triagem') %}<hr>{% endif %}
-            <button type="button" class="item-perigo" data-excluir="{{ o.id }}"><svg class="icone"><use href="#i-lixeira"/></svg>Excluir registro</button>
+              {% if muda_situacao or novos %}<hr>{% endif %}
+              <button type="button" class="item-perigo" data-excluir="{{ o.id }}"><svg class="icone"><use href="#i-lixeira"/></svg>Excluir registro</button>
             {% endif %}
           </div>
         </details>
@@ -276,7 +304,7 @@
     {# ---------------- Resumo: a internação, o responsável e em que pé está cada área #}
     <div class="painel-aba" data-painel="resumo">
       <div class="ficha-grade">
-        <div class="coluna-principal">
+        <div class="coluna-principal" id="{{ pre }}datas">
           {% call cartao('Triagem' if o.e_triagem else 'Internação', 'calendario', 'azul') %}
             {% set etapas = [('1º contato', [o.primeiro_contato | data, o.hora_primeiro_contato | hora] | select | join(' ')),
                              ('Triagem', ([o.data_triagem | data, o.hora_triagem | hora] | select | join(' ')) ~ (' · ' ~ o.modalidade if o.modalidade and o.data_triagem else '')),
@@ -297,6 +325,30 @@
 
         <aside class="coluna-lateral">
           {% call cartao('Situação', 'prancheta', 'turquesa') %}
+            {# ---- quem espera vaga: o mesmo que a lista de espera mostra, com o registro do contato aqui mesmo #}
+            {% if r.fila %}{% set e = r.fila.entrada %}{% set sem = r.fila.categoria == sem_categoria %}
+            <div class="area-linha em-bloco" id="{{ pre }}fila">
+              <div class="area-info">
+                <span class="icone-secao tom-amarelo" aria-hidden="true"><svg class="icone"><use href="#i-telefone"/></svg></span>
+                <div><strong>Lista de espera</strong>
+                  <div class="situacao"><span class="selo lista_espera">{{ 'Sem categoria' if sem else e.posicao ~ 'º da fila' }}</span><span>{{ '' if sem else r.fila.categoria ~ ' · ' }}{{ e.espera_txt }}</span></div>
+                  <p class="nota-fila">
+                    {% if e.chamada %}Já aceitou a vaga ou tem a internação marcada.
+                    {% elif r.fila.a_vez %}<strong>Há vaga na categoria: ligar agora.</strong>
+                    {% elif sem %}Defina o convênio (em Editar) para entrar na fila de uma categoria.{% endif %}
+                    {% if e.ultimo %}Último contato: {{ resultados[e.ultimo.resultado][0] | lower }} em {{ e.ultimo.quando.strftime('%d/%m/%Y') }}{{ ' (' ~ e.ultimo.por ~ ')' if e.ultimo.por }}.
+                    {% else %}Ninguém ligou ainda.{% endif %}
+                    {% if e.retornar_em %}Ligar de novo em {{ e.retornar_em | data }}.{% endif %}
+                  </p>
+                  {% if e.telefones %}<ul class="telefones-fila">{% for rotulo, numero, digitos in e.telefones %}<li>{{ rotulo }}: <a href="tel:{{ digitos }}">{{ numero }}</a></li>{% endfor %}</ul>{% endif %}
+                </div>
+              </div>
+              <div class="area-acoes">
+                {% if pode('triagem') %}<button type="button" class="botao pequeno{{ '' if r.fila.a_vez else ' secundario' }}" data-contato="{{ o.id }}" data-nome="{{ p.nome }}">Registrar contato</button>{% endif %}
+                <a class="botao pequeno secundario" href="{{ url_for('pagina_fila') }}#fila-{{ o.id }}">Ver a lista de espera</a>
+              </div>
+            </div>
+            {% endif %}
             <div class="area-linha">
               <div class="area-info">
                 <span class="icone-secao tom-rosa" aria-hidden="true"><svg class="icone"><use href="#i-coracao"/></svg></span>
@@ -761,6 +813,11 @@
 </dialog>
 {% endfor %}
 {% endif %}
+{% set voltar_para = 'ficha' %}
+{% include "_janela_admitir.html" %}
+{% include "_janela_baixa.html" %}
+{% include "_janela_contato.html" %}
+<script src="{{ url_for('static', filename='acoes.js') }}"></script>
 <script src="{{ url_for('static', filename='impressao.js') }}"></script>      {# a caixa "para imprimir" e o preview (static/impressao.js, o mesmo da página de Relatórios) #}
 <script nonce="{{ csp_nonce() }}">
   (function () {
@@ -905,6 +962,38 @@
       });
     });
     todos("[data-cancelar-exclusao]").forEach(function (b) { b.addEventListener("click", function () { b.closest("dialog").close(); }); });
+
+    // ---- admitir, dar baixa e mudar a situação: as mesmas janelas das listas (static/acoes.js). Depois a página se refaz, já na situação nova, e diz o que aconteceu
+    var podeEditar = {{ pode('internacao') | tojson }};
+    var fecharMenu = function (botao) { var menu = botao.closest("details"); if (menu) menu.open = false; };
+    todos("[data-admitir]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        fecharMenu(b);
+        var item = JSON.parse(b.getAttribute("data-admitir"));
+        Acoes.admitir(item).then(function (resposta) {
+          if (resposta) Acoes.recarregarCom(Acoes.avisoDaSituacao(item, resposta, "", { naFicha: true, podeEditar: podeEditar }));
+        });
+      });
+    });
+    todos("[data-baixa]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var item = JSON.parse(b.getAttribute("data-baixa"));
+        Acoes.darBaixa(item).then(function (resposta) { if (resposta) Acoes.recarregarCom(Acoes.avisoDaBaixa(item, resposta, { naFicha: true })); });
+      });
+    });
+    todos("[data-situacao]").forEach(function (b) {
+      b.addEventListener("click", function (evento) {
+        if (evento.defaultPrevented) return;                          // a pergunta de confirmação (base.js) foi recusada
+        fecharMenu(b);
+        var item = JSON.parse(b.getAttribute("data-item"));
+        Acoes.mudarSituacao(item, b.getAttribute("data-situacao")).then(function (r) {
+          var ok = r[0], resposta = r[1];
+          if (!ok) { window.alert("Não foi possível mudar a situação de " + item.nome + ": " + Acoes.textoDosErros(resposta)); return; }
+          var rotulos = {{ dict(status_triagem) | tojson }};
+          Acoes.recarregarCom(Acoes.avisoDaSituacao(item, resposta, rotulos[resposta.status], { naFicha: true, podeEditar: podeEditar }));
+        });
+      });
+    });
     // (os menus "Mais" fecham ao clicar fora e com Esc: static/base.js)
   })();
 </script>

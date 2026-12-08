@@ -1,0 +1,61 @@
+{# A janela "Registrar contato" de quem está na lista de espera: a mesma na lista de espera e no prontuário. Abre com qualquer botão [data-contato="<id>" data-nome="<nome>"].
+   Só entra na página de quem registra triagens. Variáveis: resultados ({chave: (rótulo, oferece o dia de ligar de novo)}), com_retorno, hoje (date);
+   voltar_para = "ficha" para a página voltar ao prontuário depois de gravar (sem isso volta à lista de espera). #}
+{% if pode('triagem') %}
+<style nonce="{{ csp_nonce() }}">
+  dialog#contato { width: min(520px, calc(100vw - 24px)); }
+  dialog#contato .resultados { display: grid; gap: 6px; margin: 0 0 12px; min-width: 0; }
+  dialog#contato .resultados > p { margin: 0 0 2px; font-weight: 700; font-size: .9rem; }
+  dialog#contato .opcao { flex-direction: row; align-items: center; gap: 9px; padding: 9px 12px; border: 1px solid var(--borda-forte); border-radius: var(--r-md); cursor: pointer; font-size: .92rem; font-weight: 500; color: var(--texto); text-align: left; }
+  dialog#contato .opcao:has(input:checked) { border-color: var(--vermelho); background: #fdf2f2; }
+  dialog#contato .opcao input { width: auto; margin: 0; flex: none; }
+  dialog#contato label.campo { display: grid; gap: 4px; margin: 0 0 12px; font-size: .88rem; font-weight: 600; color: var(--suave); }
+  dialog#contato label.campo[hidden] { display: none; }
+</style>
+<dialog id="contato">
+  <form method="post" id="form-contato">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if voltar_para %}<input type="hidden" name="voltar" value="{{ voltar_para }}">{% endif %}
+    <h2>Contato com <span id="contato-nome"></span></h2>
+    <div class="resultados" role="radiogroup" aria-labelledby="titulo-resultado">
+      <p id="titulo-resultado">Como foi o contato? *</p>
+      {% for chave, (rotulo, retorno) in resultados.items() %}
+      <label class="opcao"><input type="radio" name="resultado" value="{{ chave }}" required>{{ rotulo }}</label>
+      {% endfor %}
+    </div>
+    <label class="campo" id="campo-retorno" hidden>Ligar de novo em
+      <input type="date" name="retornar_em" min="{{ hoje.isoformat() }}"></label>
+    <label class="campo">Observação
+      <textarea name="observacao" rows="3" maxlength="300" placeholder="Ex.: atendeu a mãe; disse que ele volta do trabalho às 18h"></textarea></label>
+    <div class="botoes">
+      <button class="botao secundario" formmethod="dialog" formnovalidate>Cancelar</button>
+      <button class="botao">Registrar contato</button>
+    </div>
+  </form>
+</dialog>
+
+<script nonce="{{ csp_nonce() }}">
+  (function () {
+    const dialogo = document.getElementById("contato");
+    const form = document.getElementById("form-contato");
+    const campoRetorno = document.getElementById("campo-retorno");
+    const COM_RETORNO = {{ com_retorno | tojson }};
+    const atualizarRetorno = () => {
+      const escolhido = form.querySelector('input[name="resultado"]:checked');
+      const oferece = !!escolhido && COM_RETORNO.includes(escolhido.value);
+      campoRetorno.hidden = !oferece;
+      if (!oferece) form.retornar_em.value = "";
+    };
+    form.addEventListener("change", atualizarRetorno);
+    document.querySelectorAll("[data-contato]").forEach(botao => {
+      botao.addEventListener("click", () => {
+        form.reset();
+        form.setAttribute("action", `/fila/${botao.dataset.contato}/contato`);
+        document.getElementById("contato-nome").textContent = botao.dataset.nome;
+        atualizarRetorno();
+        dialogo.showModal();
+      });
+    });
+  })();
+</script>
+{% endif %}

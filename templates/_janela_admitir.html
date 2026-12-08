@@ -1,0 +1,24 @@
+{# A janela "Admitir" (a triagem vira internação): a mesma no prontuário, na lista de triagens e na lista de espera. Quem abre é static/acoes.js (Acoes.admitir).
+   Só entra na página de quem pode admitir. Variável: convenios [(valor, rótulo), ...]. #}
+{% if pode('admitir') %}
+<dialog id="admitir" aria-labelledby="titulo-admitir">
+  <form>
+    <h2 id="titulo-admitir">Admitir <span data-nome></span></h2>
+    <div class="grade">
+      <label class="c3">Internado em *<input type="date" name="inicio" required></label>
+      <label class="c3">Horário<input type="time" name="hora_internacao"></label>
+      <label class="c3" data-campo-convenio>Convênio *
+        <select name="convenio">
+          <option value="">—</option>
+          {% for valor, rotulo in convenios %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
+        </select></label>
+      <label class="c3">Valor (R$)<input type="number" step="0.01" min="0" name="contribuicao_valor"></label>
+    </div>
+    <p class="erro" data-erro role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="botao secundario" data-fechar>Cancelar</button>
+      <button class="botao" data-confirma>Admitir</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}

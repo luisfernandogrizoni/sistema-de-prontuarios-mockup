@@ -157,7 +157,7 @@ def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_
                                 f"{i.internacao_agendada.strftime('%d/%m/%Y')} e ele segue em "
                                 f"{'admissão' if i.status == 'em_admissao' else 'lista de espera'}. "
                                 "Admitir, reagendar ou marcar desistência.",
-                                url_for("editar_internacao", id=i.id), f"agendavencida:{i.id}:{i.internacao_agendada}"))
+                                _ficha(i), f"agendavencida:{i.id}:{i.internacao_agendada}"))          # no prontuário dá para fazer as três
         if i.status == "lista_espera" and i.fila_retornar_em and i.fila_retornar_em <= hoje_no_brasil():          # ficou combinado ligar de novo e o dia chegou
             atraso = (hoje_no_brasil() - i.fila_retornar_em).days
             avisos.append(Aviso("Lista de espera: ligar de novo",

@@ -1,0 +1,39 @@
+{# A janela "Dar baixa" (a saída do interno): a mesma no prontuário e na lista de internos. Quem abre é static/acoes.js (Acoes.darBaixa).
+   Só entra na página de quem pode dar baixa. Variável: motivos. #}
+{% if pode('baixa') %}
+<style nonce="{{ csp_nonce() }}">
+  /* a pergunta da janela: o prontuário em papel já voltou ao escritório? */
+  #baixa .pergunta { box-shadow: none; margin: 0 0 14px; padding: 0 0 14px; border: 0; background: none; }
+  #baixa .pergunta legend { float: none; width: auto; padding: 0 0 8px; margin: 0; font-size: .88rem; background: none; border: 0; border-radius: 0; }
+  #baixa .pergunta > :not(legend) { margin-left: 0; margin-right: 0; max-width: none; }
+  #baixa .opcao { flex-direction: row; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--borda); border-radius: var(--r-md); font-size: .92rem; cursor: pointer; }
+  #baixa .opcao + .opcao { margin-top: 8px; }
+  #baixa .opcao input { width: auto; padding: 0; margin: 0; accent-color: var(--vermelho); }
+  #baixa .opcao:hover { border-color: var(--borda-forte); }
+  #baixa .opcao:has(input:checked) { border-color: var(--vermelho); background: var(--vermelho-claro); }
+  #baixa .opcao:has(input:focus-visible) { outline: 3px solid rgba(179,38,30,.3); outline-offset: 2px; }
+</style>
+<dialog id="baixa" aria-labelledby="titulo-baixa">
+  <form>
+    <h2 id="titulo-baixa">Dar baixa em <span data-nome></span></h2>
+    <div class="grade">
+      <label class="c3">Data da saída *<input type="date" name="termino" required></label>
+      <label class="c3">Motivo *
+        <select name="motivo" required>
+          <option value="">—</option>
+          {% for m in motivos %}<option>{{ m }}</option>{% endfor %}
+        </select></label>
+    </div>
+    <fieldset class="pergunta">
+      <legend>O prontuário já voltou ao escritório? *</legend>
+      <label class="opcao"><input type="radio" name="prontuario_voltou" value="sim" required>Sim, já está no escritório</label>
+      <label class="opcao"><input type="radio" name="prontuario_voltou" value="nao">Não, ainda está na casa de acolhida</label>
+    </fieldset>
+    <p class="erro" data-erro role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="botao secundario" data-fechar>Cancelar</button>
+      <button class="botao" data-confirma>Dar baixa</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}

@@ -36,7 +36,7 @@
   {% if pode('admitir') %}
   <form class="opcao recomendada" method="post" action="{{ url_for('internar_da_triagem', id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <h2>Internar a partir desta triagem</h2>
-    <p>Mesma coisa que escolher <em>Admitido → internos</em> na lista de triagens: a triagem sai de lá e passa para a lista de internos, com os dados que já tem. Depois você completa o prontuário.</p>
+    <p>Mesma coisa que o botão <em>Admitir</em> do prontuário e <em>Admitido → internos</em> da lista de triagens: a triagem sai de lá e passa para a lista de internos, com os dados que já tem. Depois você completa o prontuário.</p>
     <div class="grade">
       <label class="c3">Internado em *<input type="date" name="inicio" value="{{ d.get('inicio', '') }}" required></label>
       <label class="c3">Horário<input type="time" name="hora_internacao" value="{{ d.get('hora_internacao', '') }}"></label>
@@ -51,7 +51,7 @@
     <button class="botao">Internar e completar o prontuário</button>
   </form>
   {% else %}
-  <div class="caixa-info" role="note">Quem admite (o Escritório ou a enfermagem) transforma a triagem em internação na <a href="{{ url_for('lista_triagens') }}">lista de triagens</a>, escolhendo <em>Admitido → internos</em>.</div>
+  <div class="caixa-info" role="note">Quem admite (o Escritório ou a enfermagem) transforma a triagem em internação pelo botão <em>Admitir</em>, no <a href="{{ url_for('ficha', id=t.id) }}">prontuário</a> ou na <a href="{{ url_for('lista_triagens') }}">lista de triagens</a>.</div>
   {% endif %}
 
   <div class="opcao">

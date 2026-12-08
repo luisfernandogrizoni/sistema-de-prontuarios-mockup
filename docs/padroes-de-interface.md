@@ -49,6 +49,17 @@ Um botão **cheio** (primário) por tela, para a ação principal. Os outros sã
 
 Todo botão é **pílula** (`--r-botao`); o cartão em que ele fica tem só 6 px de canto.
 
+## Uma ação, o mesmo lugar e a mesma janela
+
+Pedido do usuário (2026-12-08): "preciso que o sistema pareça se comunicar como um todo". Quem estava no prontuário de uma triagem não conseguia admitir dali.
+
+- **O que se faz numa lista também se faz no prontuário da pessoa.** O cabeçalho do prontuário traz a ação da situação dela: triagem em andamento, **Admitir**;
+  ativo, **Dar baixa**; mudar a situação da triagem, no **Mais**. Quem está na lista de espera tem no *Resumo* o lugar na fila, os telefones e **Registrar contato**.
+- **Uma janela por ação**, usada em todas as telas: `_janela_admitir.html`, `_janela_baixa.html` e `_janela_contato.html`, com o comportamento e os textos em
+  `static/acoes.js`. Ação nova que apareça em duas telas segue o mesmo caminho; não copiar a janela para dentro da tela.
+- **Depois da ação a tela diz o que aconteceu** e oferece o próximo passo (completar o prontuário, ver a lista de espera), com o mesmo texto em qualquer tela.
+- **Aviso leva aonde se resolve**: o botão de um aviso do Início abre a tela onde dá para fazer o que ele pede.
+
 ## Espaço, cantos, texto
 
 - Espaços: `--e1` a `--e6` (4, 8, 12, 16, 24, 32 px). Não inventar valores.

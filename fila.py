@@ -161,6 +161,22 @@ def na_fila_por_categoria(resumo_da_fila):
     return {c["categoria"]: len(c["entradas"]) for c in resumo_da_fila["categorias"]}
 
 
+def lugar_na_fila(internacao, hoje=None):
+    """Onde está quem espera vaga, para o prontuário dizer o mesmo que a lista de espera: {entrada, categoria (rótulo), a_vez (há vaga e é quem se chama),
+    livres}; None se a pessoa não está na lista de espera."""
+    if internacao.status != "lista_espera":
+        return None
+    retrato = resumo(hoje=hoje)
+    for grupo in retrato["categorias"]:
+        for entrada in grupo["entradas"]:
+            if entrada.id == internacao.id:
+                return {"entrada": entrada, "categoria": grupo["categoria"], "a_vez": entrada in grupo["proximos"], "livres": grupo["livres"]}
+    for entrada in retrato["sem_categoria"]:
+        if entrada.id == internacao.id:
+            return {"entrada": entrada, "categoria": SEM_CATEGORIA, "a_vez": False, "livres": None}
+    return None
+
+
 # ---------------------------------------------------------------- o que a equipe faz
 def registrar_contato(internacao, quem, resultado, observacao="", retornar_em=None, hoje=None):
     """Anota uma tentativa de contato. Devolve {campo: mensagem}; vazio = deu certo. `quem` é o nome de quem ligou."""

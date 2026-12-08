@@ -407,6 +407,13 @@ class Internacao(CamposDeFormulario, db.Model):
             "acolhimento": estado(self.relatorio_social),     # acolhimento social: "" (não iniciado) | rascunho | finalizado
         }
 
+    def para_acao(self):
+        """O que as janelas de Admitir e de Dar baixa precisam saber (static/acoes.js): as mesmas no prontuário, nas listas e na lista de espera."""
+        iso = lambda d: d.isoformat() if d else ""
+        return {"id": self.id, "nome": self.pessoa.nome, "inicio": iso(self.inicio), "agendada": iso(self.internacao_agendada),
+                "hora_agendada": fmt_hora(self.hora_agendada), "convenio_definido": self.convenio not in ("", "A definir"),
+                "valor": self.contribuicao_valor or 0}
+
     def para_lista(self):
         """Linha da lista de internos."""
         previsao = previsao_termino(self.inicio, self.tratamento_ate)
@@ -432,7 +439,8 @@ class Internacao(CamposDeFormulario, db.Model):
                 "agendada": iso(self.internacao_agendada),
                 "agendada_fmt": agendada,
                 "hora_agendada": fmt_hora(self.hora_agendada),
-                "convenio_definido": self.convenio not in ("", "A definir")}
+                "convenio_definido": self.convenio not in ("", "A definir"),
+                "valor": self.contribuicao_valor or 0}
 
 
 # =========================================================================

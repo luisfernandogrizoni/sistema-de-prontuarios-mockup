@@ -4,7 +4,7 @@
 {#
   A lista de espera (fila.py): uma fila por categoria, em ordem de chamada, com as vagas a preencher no alto de cada uma.
   Variáveis: retrato (fila.resumo: categorias, sem_categoria, total), hoje, resultados ({chave: (rótulo, oferece o dia de ligar de novo)}), com_retorno (as chaves que o oferecem),
-  pode_admitir (pode abrir o prontuário para internar). Quem registra triagens (permissão `triagem`) liga e reordena; todos veem.
+  convenios (para a janela de admitir). Quem registra triagens (permissão `triagem`) liga e reordena; quem admite (`admitir`) admite daqui; todos veem.
 #}
 {% block titulo %}Lista de espera{% endblock %}
 
@@ -53,14 +53,6 @@
   .menu-mais button:disabled:hover { background: none; }
   .vazio-fila { padding: 26px 20px; color: var(--suave); background: var(--superficie); border: 1px dashed var(--borda-forte); border-radius: var(--raio); }
   .nota-sem-categoria { margin: 0; padding: 12px 18px; font-size: .88rem; color: var(--suave); background: #fafbfc; border-bottom: 1px solid var(--borda); }
-  dialog#contato { width: min(520px, calc(100vw - 24px)); }
-  dialog#contato .resultados { display: grid; gap: 6px; margin: 0 0 12px; min-width: 0; }
-  dialog#contato .resultados > p { margin: 0 0 2px; font-weight: 700; font-size: .9rem; }
-  dialog#contato .opcao { flex-direction: row; align-items: center; gap: 9px; padding: 9px 12px; border: 1px solid var(--borda-forte); border-radius: var(--r-md); cursor: pointer; font-size: .92rem; font-weight: 500; color: var(--texto); text-align: left; }
-  dialog#contato .opcao:has(input:checked) { border-color: var(--vermelho); background: #fdf2f2; }
-  dialog#contato .opcao input { width: auto; margin: 0; flex: none; }
-  dialog#contato label.campo { display: grid; gap: 4px; margin: 0 0 12px; font-size: .88rem; font-weight: 600; color: var(--suave); }
-  dialog#contato label.campo[hidden] { display: none; }
   @media (max-width: 760px) {
     .fila-lista > li { grid-template-columns: 36px minmax(0, 1fr); padding: 14px; }
     .fila-acoes { grid-column: 1 / -1; justify-content: flex-start; }
@@ -106,7 +98,7 @@
     {% if pode('triagem') %}
     <button type="button" class="botao{{ '' if destaque else ' secundario' }} pequeno" data-contato="{{ e.id }}" data-nome="{{ e.nome }}"><svg class="icone"><use href="#i-telefone"/></svg>Registrar contato</button>
     {% endif %}
-    {% if e.chamada and pode_admitir %}<a class="botao pequeno" href="{{ url_for('formulario', pessoa=e.pessoa.id) }}"><svg class="icone"><use href="#i-ok"/></svg>Internar</a>{% endif %}
+    {% if e.chamada and pode('admitir') %}<button type="button" class="botao pequeno" data-admitir='{{ e.internacao.para_acao() | tojson }}'><svg class="icone"><use href="#i-ok"/></svg>Admitir</button>{% endif %}
     <details class="mais"><summary class="botao secundario pequeno" aria-label="Mais ações de {{ e.nome }}"><svg class="icone"><use href="#i-pontos"/></svg></summary>
       <div class="menu-mais">
         {% if pode('triagem') %}
@@ -117,6 +109,7 @@
         <hr>
         <a href="{{ url_for('editar_internacao', id=e.id) }}">Editar a triagem</a>
         {% endif %}
+        {% if not e.chamada and pode('admitir') %}<button type="button" data-admitir='{{ e.internacao.para_acao() | tojson }}'>Admitir</button>{% endif %}
         <a href="{{ url_for('ficha', id=e.id) }}">Abrir a ficha</a>
       </div></details>
   </div>
@@ -126,6 +119,7 @@
 {% block conteudo %}
 <main class="largo">
   {{ linha_voltar(url_for('home')) }}
+  <div id="aviso" class="aviso" hidden></div>
   <div class="pagina-topo">
     <div class="titulo">
       <h1>Lista de espera</h1>
@@ -181,52 +175,19 @@
   {% endif %}
 </main>
 
-{% if pode('triagem') %}
-<dialog id="contato">
-  <form method="post" id="form-contato">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <h2>Contato com <span id="contato-nome"></span></h2>
-    <div class="resultados" role="radiogroup" aria-labelledby="titulo-resultado">
-      <p id="titulo-resultado">Como foi o contato? *</p>
-      {% for chave, (rotulo, retorno) in resultados.items() %}
-      <label class="opcao"><input type="radio" name="resultado" value="{{ chave }}" required>{{ rotulo }}</label>
-      {% endfor %}
-    </div>
-    <label class="campo" id="campo-retorno" hidden>Ligar de novo em
-      <input type="date" name="retornar_em" min="{{ hoje.isoformat() }}"></label>
-    <label class="campo">Observação
-      <textarea name="observacao" rows="3" maxlength="300" placeholder="Ex.: atendeu a mãe; disse que ele volta do trabalho às 18h"></textarea></label>
-    <div class="botoes">
-      <button class="botao secundario" formmethod="dialog" formnovalidate>Cancelar</button>
-      <button class="botao">Registrar contato</button>
-    </div>
-  </form>
-</dialog>
-
+{% include "_janela_contato.html" %}
+{% include "_janela_admitir.html" %}
+<script src="{{ url_for('static', filename='acoes.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
-  (function () {
-    const dialogo = document.getElementById("contato");
-    if (!dialogo) return;
-    const form = document.getElementById("form-contato");
-    const campoRetorno = document.getElementById("campo-retorno");
-    const COM_RETORNO = {{ com_retorno | tojson }};
-    const atualizarRetorno = () => {
-      const escolhido = form.querySelector('input[name="resultado"]:checked');
-      const oferece = !!escolhido && COM_RETORNO.includes(escolhido.value);
-      campoRetorno.hidden = !oferece;
-      if (!oferece) form.retornar_em.value = "";
-    };
-    form.addEventListener("change", atualizarRetorno);
-    document.querySelectorAll("[data-contato]").forEach(botao => {
-      botao.addEventListener("click", () => {
-        form.reset();
-        form.setAttribute("action", `/fila/${botao.dataset.contato}/contato`);
-        document.getElementById("contato-nome").textContent = botao.dataset.nome;
-        atualizarRetorno();
-        dialogo.showModal();
-      });
+  // "Admitir" na linha ou no menu: a mesma janela do prontuário e da lista de triagens; depois a fila se refaz e diz o que aconteceu
+  document.querySelectorAll("[data-admitir]").forEach(botao => {
+    botao.addEventListener("click", async () => {
+      const menu = botao.closest("details");
+      if (menu) menu.open = false;
+      const item = JSON.parse(botao.dataset.admitir);
+      const resposta = await Acoes.admitir(item);
+      if (resposta) Acoes.recarregarCom(Acoes.avisoDaSituacao(item, resposta, "", { podeEditar: {{ pode('internacao') | tojson }} }));
     });
-  })();
+  });
 </script>
-{% endif %}
 {% endblock %}
