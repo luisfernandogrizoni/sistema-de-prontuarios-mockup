@@ -573,7 +573,10 @@ def _assinaturas_docx(d, doc, bloco, largura):
             p = tabela.cell(linha, coluna).paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.keep_with_next = linha == 0             # o traço não fica numa folha e o nome de quem assina na outra
             _fonte(p.add_run(texto), doc.fonte, tamanho)
+    for linha in tabela.rows:
+        _filho(linha._tr.get_or_add_trPr(), "w:cantSplit")
 
 
 def _assinatura_docx(d, doc, bloco):

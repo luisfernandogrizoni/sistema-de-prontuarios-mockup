@@ -156,8 +156,15 @@ class Identidade:
         from documentos import N
         return [p if isinstance(p, str) else N(p["n"]) for p in self._segmentos(chave, campos)]
 
+    def paragrafos(self, chave, **campos):
+        """Um texto de vários parágrafos (uma lista no pacote, cada item um texto ou uma lista de trechos): as `partes` de cada um."""
+        from documentos import N
+        return [[p if isinstance(p, str) else N(p["n"]) for p in self._preencher(paragrafo, campos)] for paragrafo in self.dados[CHAVES_DE_TEXTO][chave]]
+
     def _segmentos(self, chave, campos):
-        bruto = self.dados[CHAVES_DE_TEXTO][chave]
+        return self._preencher(self.dados[CHAVES_DE_TEXTO][chave], campos)
+
+    def _preencher(self, bruto, campos):
         if isinstance(bruto, str):
             bruto = [bruto]
         formatador = string.Formatter()

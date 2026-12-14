@@ -136,18 +136,33 @@
   "palavras_fracas": [],
   "cores_antigas": {},
   "textos": {
-    "contrato_familia": "Tal tratamento só será possível com a participação efetiva dos familiares, que serão solicitados a comparecer às reuniões dos grupos de apoio familiar e às atividades complementares.",
+    "contrato_familia": "Tal tratamento só será possível com a participação efetiva dos familiares comparecendo em reuniões de grupos de apoio disponíveis no seu município, bem como em outras atividades complementares propostas pela Comunidade Terapêutica.",
     "contrato_tripe": [
-      "Interno deverá cumprir rigorosamente as normas e regulamentos da comunidade terapêutica, em relação a ",
+      "O residente deverá cumprir rigorosamente as normas e regulamentos da Comunidade Terapêutica, em relação a ",
       {
         "n": "disciplina, convivência e laborterapia, para que o tratamento de fato ocorra"
       },
       ". Evitando assim, o seu desligamento."
     ],
+    "contrato_objetos": "Todo e qualquer objeto destinado ao paciente deverá ser entregue na sede do escritório, nos dias combinados. O responsável fará a avaliação e encaminhará ao residente;",
+    "contrato_duracao": "O programa de tratamento tem duração de nove meses, iniciando sua ressocialização a partir do sexto mês.",
     "grupos_de_ajuda": [
       {
-        "n": "Participar de grupos de apoio e ajuda mútua (AA, NA, Amor-Exigente) ou outros..."
+        "n": "Participar frequentemente dos grupos de apoio e ajuda mútua (AA, NA, Amor-Exigente) e ou outros disponíveis em seu município, apresentando na visita o formulário de frequência;"
       }
+    ],
+    "orientacao_residente": [
+      [
+        "Com base na legislação sanitária e antifumo em vigor e nas normas institucionais da {casa}, ",
+        {
+          "n": "orienta-se:"
+        }
+      ],
+      "O uso de dispositivos eletrônicos para fumar (DEFs), popularmente chamados de cigarros eletrônicos ou vapes, não é permitido nas dependências desta comunidade terapêutica, incluindo quartos, áreas comuns, pátios e áreas externas de convivência.",
+      "Dispositivos de procedência desconhecida ou adquiridos em mercado não regulado podem conter substâncias não declaradas. O uso dessas substâncias oferece risco grave à saúde.",
+      "A apresentação de nota fiscal não garante a segurança do conteúdo do dispositivo e não autoriza a sua permanência nas dependências da instituição. Dispositivos encontrados serão recolhidos, identificados e guardados conforme a rotina institucional, com registro em prontuário.",
+      "O uso será tratado como questão de saúde, com oferta de cuidado, escuta e acompanhamento pela equipe técnica, que tratará a situação em conjunto com o residente para decidir a conduta.",
+      "Em caso de sinais de intoxicação será acionado imediatamente o atendimento de urgência (SAMU 192) e a coordenação técnica da instituição."
     ],
     "compromisso_tripe": [
       {

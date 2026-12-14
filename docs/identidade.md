@@ -30,7 +30,7 @@ timbre/             logo-topo.jpg, logo-rodape.jpg                              
 | `convenio_apelidos` | como a lista de importação chama cada convênio |
 | `palavras_fracas` | palavras da instituição que não valem como senha (o nome e a cidade já entram sozinhos) |
 | `cores_antigas` | cores de convênio que mudaram de nome: `{"antiga": "nova"}` (a migração troca no banco) |
-| `textos` | os trechos dos documentos que falam em nome da instituição (o contrato, o termo, o compromisso, a declaração de próprio punho), com `{interno}` e `{casa}` onde o sistema preenche |
+| `textos` | os trechos dos documentos que falam em nome da instituição (o contrato, o termo, o compromisso, a orientação registrada ao residente, a declaração de próprio punho), com `{interno}` e `{casa}` onde o sistema preenche. `orientacao_residente` é uma lista: um item por parágrafo |
 
 O manual (`manual.json`) é uma lista de `["tipo", "texto"]`, e o texto pode usar `{nome}`, `{apelido}`, `{nome_maiusculo}`, `{cidade}` e
 `{mantenedora}`. Os tipos estão explicados em `manual_de_orientacao.py`.

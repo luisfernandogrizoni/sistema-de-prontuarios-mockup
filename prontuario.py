@@ -17,7 +17,7 @@ from itertools import accumulate
 from datetime import date
 
 import catalogo
-from documentos import Assinaturas, Celula, Coluna, Documento, Formulario, N, Paragrafo, Pauta, S, Tabela, para_docx
+from documentos import Assinaturas, Celula, Coluna, Documento, Formulario, N, Paragrafo, Pauta, S, Tabela, Texto, para_docx
 from identidade import atual as identidade
 from validacao import fmt_cpf, fmt_rg
 
@@ -205,10 +205,7 @@ def montar_contexto(f):
     nascimento = ler_data(f.get("nascimento"))
     data_doc = ler_data(f.get("data_documento")) or hoje
 
-    tratamento_ate = previsao_termino(inicio, ler_data(f.get("tratamento_ate")))
-
-    valor, convenio_txt = classificar(f.get("convenio", ""),
-                                      ler_valor(f.get("contribuicao_valor", "").strip()))
+    valor, _ = classificar(f.get("convenio", ""), ler_valor(f.get("contribuicao_valor", "").strip()))
     contribuicao = fmt_reais(valor)
     condicoes = f.get("contribuicao_condicoes", "").strip()
     if condicoes and valor > 0:
@@ -254,11 +251,9 @@ def montar_contexto(f):
         "inicio_fmt": fmt_data(inicio),
         "termino_fmt": fmt_data(termino),
         "motivo": texto("motivo"),
-        "tratamento_ate_fmt": fmt_data(tratamento_ate),
         "data_extenso": data_por_extenso(data_doc),
         # contribuição e documentos
         "contribuicao": contribuicao,
-        "convenio_txt": convenio_txt,
         "docs": docs,
         "doc_outro": doc_outro,
     }
@@ -266,9 +261,11 @@ def montar_contexto(f):
 
 # ------------------------------------------------------- o documento
 # As páginas do prontuário, na ordem: capa, ficha de controle, contrato terapêutico, termo de contribuição e
-# relação de documentos, termos de compromisso e declaração de próprio punho. Cada uma começa em página nova.
+# relação de documentos, termos de compromisso, orientação registrada ao residente e declaração de próprio punho.
+# Cada uma começa em página nova.
 LINHA = 14              # espaço de uma linha em branco de 12 pt, em pontos
 LINHA_E_MEIA = 21       # idem, com entrelinha 1,5
+FOLGA = 6               # o respiro entre os blocos do contrato: com uma linha inteira as assinaturas caem numa folha a mais
 
 # ficha de controle: a grade fina de 16 colunas e a altura mínima de cada linha, em twips (como no modelo antigo)
 GRADE_FICHA = [1359, 361, 290, 537, 769, 1123, 735, 164, 850, 322, 109, 1004, 119, 325, 750, 1153]
@@ -357,7 +354,6 @@ def _blocos_do_prontuario(c):
     centro, justificado = "centro", "justificado"
     casa = identidade()                                             # nome, cidade e os textos da instituição (identidade.py)
     data = f"{casa.cidade}, {c['data_extenso']}."
-    linha_55 = "_" * 55
     resp_e_nome = (f"Eu, {c['resp_nome']}, CPF: {c['resp_cpf']}, RG: {c['resp_rg']}, responsável pela internação de {c['nome']}, "
                    f"CPF: {c['cpf']}, RG: {c['rg']}.")
 
@@ -373,39 +369,42 @@ def _blocos_do_prontuario(c):
                        entrelinha=1.5, recuo=227)]
 
     contrato = [
-        Paragrafo([S("CONTRATO TERAPÊUTICO ")], centro, tamanho=11, entrelinha=1.5, quebra_antes=True),
+        Paragrafo([S("CONTRATO TERAPÊUTICO ")], centro, tamanho=11, quebra_antes=True, depois=6),
         Paragrafo([f"Eu, {c['resp_nome']}, CPF {c['resp_cpf']}, RG: {c['resp_rg']}, Responsável pela internação de {c['nome']}, CPF: {c['cpf']}, "
                    f"RG: {c['rg']}, Venho de comum acordo com a Coordenação e a Direção Administrativa desta Comunidade Terapêutica "
                    "estabelecer o seguinte CONTRATO TERAPÊUTICO."], justificado, tamanho=11, depois=3),
         _item(1, "A Casa de Recuperação se responsabiliza em oferecer ao paciente um tratamento humanitário respeitando sua individualidade "
                  "segundo orientação e normas das Organizações competentes, preceitos éticos, assistência médica emergencial e "
-                 "interdisciplinar para o mesmo...", 780, 11, antes=LINHA),
+                 "interdisciplinar para ele.", 780, 11, antes=FOLGA),
         _item(2, casa.texto("contrato_familia"), 780, 11),
         _item(3, casa.partes("contrato_tripe"), 780, 11),
-        _item(4, "Todo e qualquer objeto destinado ao paciente deverá ser entregue a supervisão que o encaminhará ao paciente;", 780, 11),
-        _item(5, "Os familiares ou responsáveis deverão se responsabilizar pelo paciente após o tratamento.", 780, 11),
-        _item(6, "O pagamento da primeira parcela deverá ser realizado no ato da internação.", 780, 11),
-        _item(7, "Em caso de desistência ou exclusão antes do término do primeiro mês, o valor pago no ato da internação, não será devolvido. "
-                 f"O tratamento será mantido até {c['tratamento_ate_fmt']}.", 780, 11),
-        Paragrafo([N("Compete ao Responsável e familiares:")], justificado, tamanho=11, recuo=420, antes=LINHA),
-        _item(1, [N("Prover o paciente de roupas e objetos de uso pessoal e medicamentos (quando a internação não for por convênio) "
-                    "quando necessário;")], 720, 11, antes=LINHA),
+        _item(4, casa.partes("contrato_objetos"), 780, 11),
+        _item(5, casa.partes("contrato_duracao"), 780, 11),
+        _item(6, "Os familiares ou responsáveis deverão se responsabilizar pelo paciente após o tratamento.", 780, 11),
+        _item(7, "Quando o convênio for particular o pagamento da primeira parcela deverá ser realizado no ato da internação.", 780, 11),
+        _item(8, "Em caso de desistência ou exclusão antes do término do primeiro mês, o valor pago no ato da internação, não será devolvido.",
+              780, 11),
+        Paragrafo([N("Compete ao Responsável e familiares:")], justificado, tamanho=11, recuo=420, antes=FOLGA),
+        _item(1, [N("Prover ao residente roupas e objetos de uso pessoal e medicamentos (quando a internação for por convênio particular) "
+                    "quando necessário;")], 720, 11, antes=FOLGA),
         _item(2, [N("Manifestar à Coordenação as dúvidas que tenha com relação ao tratamento;")], 720, 11),
-        _item(3, [N("Comparecer à Casa de Recuperação quando solicitado e quando do retorno de saída do paciente;")], 720, 11),
+        _item(3, [N("Comparecer à Comunidade Terapêutica nos dias de visita e quando solicitado;")], 720, 11),
         _item(4, casa.partes("grupos_de_ajuda"), 720, 11),
-        _item(5, [N("Responsabilizar-se por danos ao patrimônio provocado pelo interno.")], 720, 11),
-        Paragrafo(["Nossa entidade é filantrópica e todo trabalho realizado pelo paciente é ", N("labor terapêutico"), ", portanto ", N("não"),
-                   " terá nenhum direito trabalhista sobre o mesmo;"], justificado, tamanho=11, primeira_linha=360, antes=LINHA),
+        _item(5, [N("Responsabilizar-se por danos ao patrimônio provocado pelo residente.")], 720, 11),
+        Paragrafo(["A entidade é aberta não podendo conter o residente em qualquer circunstância se seu desejo é sair, a menos que não "
+                   "esteja em condições mentais de responder por si."], justificado, tamanho=11, primeira_linha=360, antes=FOLGA),
+        Paragrafo(["A entidade é filantrópica, sem fins lucrativos e todo trabalho realizado pelo residente é ", N("labor terapêutico"),
+                   ", portanto ", N("não"), " terá nenhum direito trabalhista sobre ele;"], justificado, tamanho=11, primeira_linha=360),
         Paragrafo(["A entidade pela sua própria condição, ", N("não"), " se responsabilizará por qualquer ato voluntário do paciente caso venha "
                    "acidentar-se gerando lesão física de qualquer natureza, permanente ou temporária;"],
                   justificado, tamanho=11, primeira_linha=360),
-        Paragrafo([data], centro, tamanho=11, antes=LINHA),
-        Paragrafo(["De Acordo: "], justificado, tamanho=11, primeira_linha=360, antes=LINHA + 7, unido_ao_proximo=True),
-        Paragrafo([linha_55], centro, tamanho=11, unido_ao_proximo=True),
-        Paragrafo(["Paciente"], centro, tamanho=11, unido_ao_proximo=True),
-        Paragrafo([linha_55], centro, tamanho=11, antes=LINHA + 7, unido_ao_proximo=True),
-        Paragrafo(["Responsável"], centro, tamanho=11),
+        Paragrafo([data], centro, tamanho=11, antes=FOLGA),
+        Paragrafo(["De Acordo: "], justificado, tamanho=11, primeira_linha=360, antes=FOLGA, unido_ao_proximo=True),
+        Assinaturas(["Paciente", "Responsável"], comprimento=36, tamanho_rotulo=11, antes=LINHA_E_MEIA),
     ]
+    for bloco in contrato:                      # o texto mais longo do prontuário: a entrelinha um pouco mais fechada o mantém numa folha só
+        if bloco.tipo == "paragrafo":
+            bloco.entrelinha = 0.95
 
     documentos_entregues = [[rotulo, c["docs"][chave]] for chave, rotulo in DOCUMENTOS.items()]
     documentos_entregues.append([f"Outro: {c['doc_outro']}", c["docs"]["outro"]])
@@ -414,7 +413,6 @@ def _blocos_do_prontuario(c):
         Paragrafo([f"Nome do Candidato: {c['nome']}"], justificado, antes=LINHA, depois=3),
         Paragrafo([f"Nome do Responsável: {c['resp_nome']}"], entrelinha=1.5),
         Paragrafo([f"Contribuição Voluntária:  {c['contribuicao']}"], entrelinha=1.5, antes=LINHA_E_MEIA),
-        Paragrafo(["Convênio: ", N(c["convenio_txt"])], entrelinha=1.5),
         Paragrafo(["Solicitamos que o valor da parcela de entrada seja providenciado para o ", N("Dia da Internação, "),
                    "para que possamos dar andamento ao processo."], justificado, antes=LINHA_E_MEIA),
         Paragrafo(["Obs: Em caso de desistência ou desligamento, a contribuição ", N("não"),
@@ -446,6 +444,22 @@ def _blocos_do_prontuario(c):
         Paragrafo([data], centro, antes=LINHA_E_MEIA + 2 * LINHA),
     ]
 
+    orientacao = [
+        Paragrafo([S("ORIENTAÇÃO REGISTRADA AO RESIDENTE")], centro, tamanho=11, quebra_antes=True, depois=3),
+        Paragrafo([Texto("Texto para leitura em voz alta pelo técnico e ciência do residente.", italico=True)], centro, tamanho=9, depois=12),
+        *[Paragrafo(partes, justificado, tamanho=10, primeira_linha=360, depois=6, entrelinha=1.15)
+          for partes in casa.paragrafos("orientacao_residente", casa=casa.nome)],
+        Paragrafo([N("Declaro que recebi as orientações acima, que me foram lidas e explicadas em linguagem clara, e que tive oportunidade de "
+                     "esclarecer dúvidas.")], justificado, tamanho=10, primeira_linha=360, antes=6, unido_ao_proximo=True),
+        Assinaturas(["Residente", "Técnico responsável"], comprimento=34, tamanho_rotulo=10, antes=LINHA + LINHA_E_MEIA),
+        Paragrafo([data], centro, antes=18, depois=12),                  # a data como nas outras folhas (o modelo pedia data, hora e local à mão)
+        Paragrafo([Texto("Observação: a recusa em assinar não impede o acolhimento. A recusa deve ser registrada abaixo, com a ciência de uma "
+                         "testemunha da equipe técnica.", italico=True)], justificado, tamanho=9, depois=3),
+        Paragrafo(["Registro da recusa / testemunha: " + "_" * 61], tamanho=10, entrelinha=1.5),
+        Paragrafo(["_" * 92], tamanho=10, entrelinha=1.5),
+        Paragrafo(["_" * 92], tamanho=10, entrelinha=1.5),
+    ]
+
     punho = [
         Paragrafo([N("Declaração Punho")], centro, tamanho=18, quebra_antes=True, antes=LINHA),
         Paragrafo([N("O residente deverá copiar e assinar")], centro),
@@ -455,8 +469,9 @@ def _blocos_do_prontuario(c):
         Paragrafo([data], centro, antes=LINHA),
     ]
     # Saem em DUAS VIAS a ficha de controle (página 2) e o termo de contribuição voluntária com a relação de documentos (página 4): uma fica na
-    # casa e a outra com quem assina. O prontuário completo tem, então, 8 folhas: capa, ficha x2, contrato, termo x2, compromisso e punho.
-    return capa + _em_duas_vias(ficha) + contrato + _em_duas_vias(termo) + compromisso + punho
+    # casa e a outra com quem assina. O prontuário completo tem, então, 9 folhas: capa, ficha x2, contrato, termo x2, compromisso,
+    # orientação e punho.
+    return capa + _em_duas_vias(ficha) + contrato + _em_duas_vias(termo) + compromisso + orientacao + punho
 
 
 def montar_documento(dados):
