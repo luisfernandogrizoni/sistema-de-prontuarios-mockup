@@ -89,7 +89,9 @@ Pedido do usuário (2026-12-08): "preciso que o sistema pareça se comunicar com
 - Confirmação de uma ação (flash): cartão discreto no canto inferior direito, com botão de fechar, que some sozinho
   (`.mensagens`). No canto de baixo para nunca cobrir as ações do topo.
   Já vem pronto: basta `flash("...")`.
-- Pendências e alertas: no quadro de avisos do Início, nunca como faixa no meio da página.
+- Pendências e alertas: no quadro de avisos, na tela de Notificações (o sino, que aparece para todos), nunca como faixa no meio da página.
+  O Início mostra só o número, no card *Avisos*. A ordem da tela é: notificações novas, quadro de avisos, já lidas. O número no sino conta só as notificações
+  não lidas (as pendências ficam de fora, para o número continuar dizendo que chegou coisa nova).
 - Erro de formulário: ao lado do campo (`small.erro`) e a caixa `.caixa-erros` no topo.
 - Informação de estado que a pessoa precisa ler (a senha é provisória, a sessão terminou, o e-mail foi enviado): a caixa
   `.caixa-info` (azul pastel), no topo do conteúdo. Não é para instrução.

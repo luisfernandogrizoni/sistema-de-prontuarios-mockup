@@ -118,6 +118,20 @@
     .botao.secundario.perigo { background: var(--perigo-suave); color: var(--perigo); border-color: var(--perigo-borda); }
     .botao.pequeno { padding: 5px 12px; font-size: .82rem; gap: 6px; }
     .botao[disabled] { opacity: .6; cursor: default; }
+    /* caixas com título (Início e Notificações), o contador em pílula e a etiqueta de prazo */
+    .bloco { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; }
+    .bloco-topo { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid #f0f2f5; }
+    .bloco-topo h2 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 9px; }
+    .bloco-topo h2 .icone { color: var(--suave); }
+    .bloco-nota { margin-left: auto; font-size: .8rem; color: var(--suave); white-space: nowrap; }
+    .bloco-corpo { padding: 18px 20px 20px; }
+    .pilula { display: inline-block; min-width: 24px; text-align: center; padding: 1px 9px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+              background: #eef1f6; color: #475467; }
+    .pilula.alerta { background: var(--amarelo); color: var(--ambar); }
+    .etiqueta-prazo { display: inline-block; margin-top: 3px; font-size: .74rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+    .etiqueta-prazo.proximo { background: var(--azul-claro); color: var(--azul); }
+    .etiqueta-prazo.urgente { background: var(--amarelo); color: var(--ambar); }
+    .etiqueta-prazo.vencido { background: var(--vermelho-claro); color: var(--vermelho); }
     /* avisos de confirmação: cartão discreto no canto, que some sozinho (base.html, no fim) */
     .mensagens { list-style: none; padding: 0; margin: 0; position: fixed; bottom: 20px; right: 20px; z-index: 60;
                  display: grid; gap: 8px; width: min(380px, calc(100vw - 28px)); pointer-events: none; }
@@ -693,7 +707,7 @@
       </div>
       {% endif %}
       <span class="usuario">
-        {% if not restricao_da_conta and mostra_o_sino() %}{% set nao_lidas = notificacoes_nao_lidas() %}
+        {% if not restricao_da_conta and usuario_atual %}{% set nao_lidas = notificacoes_nao_lidas() %}
         <a class="sino" href="{{ url_for('lista_notificacoes') }}" title="Notificações{{ ' · ' ~ nao_lidas ~ (' não lidas' if nao_lidas != 1 else ' não lida') if nao_lidas }}"
            aria-label="Notificações{{ ': ' ~ nao_lidas ~ (' não lidas' if nao_lidas != 1 else ' não lida') if nao_lidas }}"><svg class="icone"><use href="#i-sino"/></svg>{% if nao_lidas %}<span class="contagem">{{ nao_lidas }}</span>{% endif %}</a>
         {% endif %}

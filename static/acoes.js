@@ -106,7 +106,7 @@ window.Acoes = (function () {
   function avisoDaBaixa(item, resposta, { naFicha = false } = {}) {
     const pendente = resposta.envelope === "pendente";
     return [`Baixa de ${item.nome} registrada: ${resposta.status}, saída em ${resposta.saida}. `,
-            ...(pendente ? ["O prontuário em papel ainda precisa voltar da casa de acolhida. ", { texto: "Ver avisos", url: "/#avisos" }] : []),
+            ...(pendente ? ["O prontuário em papel ainda precisa voltar da casa de acolhida. ", { texto: "Ver avisos", url: "/notificacoes#avisos" }] : []),
             ...verFicha(resposta, naFicha, pendente ? " · " : "")];
   }
 

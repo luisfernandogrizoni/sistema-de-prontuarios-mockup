@@ -92,10 +92,10 @@ registros (`logs`) ficam com acesso só do SISTEMA, dos administradores e de que
 7. **Manutenção** (uma vez, como Administrador, no servidor): `implantacao\auditar-dependencias.ps1 -Agendar` confere as bibliotecas do sistema
    contra a lista pública de vulnerabilidades e agenda a conferência mensal; `implantacao\verificar-servidor.ps1` confere o Windows (disco
    criptografado, atualizações, antivírus, portas) e deve ser repetido a cada 3 meses. O passo a passo do que só você pode fazer (roteador, contas do
-   Windows, sala, impressora) está em `implantacao\ROTEIRO-DO-WINDOWS-E-DA-REDE.md`. A página inicial avisa o administrador quando algo vence.
+   Windows, sala, impressora) está em `implantacao\ROTEIRO-DO-WINDOWS-E-DA-REDE.md`. O quadro de avisos (no sino, *Notificações*) avisa o administrador quando algo vence.
 8. **Polo de cada funcionário** (depois da atualização que trouxe os dois polos, uma vez, como Administrador): *Cadastros > Funcionários*, editar cada pessoa e
    escolher o **Polo de trabalho**, *Escritório* (administrador, assistente social, equipe administrativa) ou *Saúde* (enfermagem, psicologia, medicina, nutrição e
-   coordenação). Enquanto uma pessoa está *Não definido*, valem para ela só os níveis de acesso, como antes, e a página inicial do administrador lembra de quem
+   coordenação). Enquanto uma pessoa está *Não definido*, valem para ela só os níveis de acesso, como antes, e o quadro de avisos do administrador lembra de quem
    falta. Depois de definidos: a triagem é só do Escritório; cadastrar prontuário e admitir é do Escritório e da enfermeira(o); dar baixa é só da enfermeira(o) (o
    Escritório continua registrando a chegada do envelope); a assistente social recebe a cobrança do relatório de alta. Detalhes em `docs\polos-e-notificacoes.md`.
 9. **Testar** a partir de outro computador: abra o endereço que o instalador mostrou e entre. Salve como favorito.
@@ -107,7 +107,7 @@ registros (`logs`) ficam com acesso só do SISTEMA, dos administradores e de que
 
 - Todo dia às 18:30 (ou, se o computador estava desligado, assim que ligar) o `backup.py` copia o banco para a pasta
   escolhida e guarda as últimas **30 cópias**. A cópia é conferida depois de feita; só vale se estiver íntegra.
-- **A página inicial avisa** ("Backup do banco") se passarem mais de 3 dias sem backup. Quando aparecer, veja
+- **O quadro de avisos avisa** ("Backup do banco") se passarem mais de 3 dias sem backup. Quando aparecer, veja
   `C:\prontuario\logs\backup.log`: o motivo mais comum é o HD externo desconectado.
 - Para fazer um backup na hora: `.\.venv\Scripts\python.exe backup.py`.
 - Os arquivos desta pasta (`internos-*.db`) têm **dados pessoais** e **não são criptografados**: guarde o HD em lugar
@@ -154,7 +154,7 @@ Nunca é usado o disco do próprio computador.
 **Rotina semanal (5 minutos):** na **sexta, depois das 18:30**, tire o pen-drive que está plugado, guarde-o na gaveta trancada e
 plugue o outro. Quem troca não precisa lembrar sozinho: na sexta (e em qualquer dia, se a troca ficou para trás) a **página
 inicial** abre um pop-up **"Hora de trocar o pen-drive do backup"**, uma vez por dia em cada computador, até a troca ser feita;
-na sexta de manhã ele manda esperar até as 18:45, quando o backup do dia termina. Além disso, a página inicial avisa quando o
+na sexta de manhã ele manda esperar até as 18:45, quando o backup do dia termina. Além disso, o quadro de avisos avisa quando o
 mesmo pen-drive passa de 7 dias plugado, quando falta plugar o pen-drive (mais de 3 dias sem cópia) e quando os dois estão plugados ao mesmo tempo. A tela
 **Cadastros > Backup** (só o administrador) mostra cada pen-drive, desde quando está plugado e a última cópia.
 
@@ -166,7 +166,7 @@ cd C:\prontuario
 ```
 
 Digite a frase **do papel**. O teste abre a cópia mais nova e confere o banco: prova que o papel está certo e que o backup
-serve. A página inicial cobra o primeiro teste depois de 7 dias e um novo a cada ~100 dias.
+serve. O quadro de avisos cobra o primeiro teste depois de 7 dias e um novo a cada ~100 dias.
 
 **Se o computador morrer**, ou para restaurar: `implantacao\RESTAURAR.md` (imprima e guarde junto da folha da frase).
 
@@ -255,7 +255,7 @@ o sistema continua sem aparecer na internet. É também o caminho do segundo pol
    `https://...ts.net` no navegador e salve como favorito. (No celular, ligue o Tailscale e abra o endereço.) Neste primeiro momento o
    endereço antigo (`http://IP:8000`) continua funcionando: dá para migrar um computador de cada vez.
 5. **Conferir**: entre pelo endereço novo e abra *Cadastros > Auditoria*. Na coluna do endereço deve aparecer um número `100.x.x.x` (o
-   aparelho de quem entrou), e não `127.0.0.1`. Enquanto a página inicial mostrar o aviso "Segurança da rede", falta fechar o passo 6.
+   aparelho de quem entrou), e não `127.0.0.1`. Enquanto o quadro de avisos mostrar "Segurança da rede", falta fechar o passo 6.
 6. **Quando todos já usam o endereço novo**, feche o http da rede local (quem não tem o Tailscale deixa de abrir):
 
    ```powershell
@@ -330,14 +330,14 @@ mesmo endereço `https://...ts.net`. O sistema é um só, com um banco só: os d
 | A pessoa perdeu o celular do segundo fator | Se ela tem os códigos de recuperação, entra com um deles. Senão, o administrador marca *Desativar o aplicativo autenticador desta pessoa* no cadastro dela, ou, no servidor, `flask --app app desativar-segundo-fator USUARIO`. Ela entra só com a senha e liga o app de novo. |
 | A pessoa é desconectada sozinha | A sessão dura 10 horas desde a entrada, ou **30 dias** se a pessoa deixou marcada a caixa *Manter conectado neste computador* na entrada (usando ou não o sistema: não há tempo de inatividade). Passou disso, é só entrar de novo. Também sai sozinha quem teve a senha trocada, o acesso desativado ou clicou em *Sair*. Se um computador ou celular for perdido, troque a senha da pessoa: isso derruba todas as sessões dela. |
 | O sistema parou | `C:\prontuario\logs\servidor.log` mostra o erro. No Agendador de Tarefas, a tarefa *Prontuario - servidor* mostra o último resultado. |
-| Aviso de backup na página inicial | `C:\prontuario\logs\backup.log`; o HD externo está ligado? |
+| Aviso de backup no quadro de avisos | `C:\prontuario\logs\backup.log`; o HD externo está ligado? |
 | Uma tela deixou de funcionar (botão que não responde, página em branco) logo depois de atualizar | Pode ser a política de conteúdo do navegador (fase 7). Veja `C:\prontuario\logs\servidor.log`: as linhas "CSP: a política barrou..." dizem o quê e em qual página. Para voltar a funcionar enquanto se acha a causa, ligue o modo "só avisar": defina a variável de ambiente `CSP_SOMENTE_RELATORIO=1` para a tarefa do servidor e religue o sistema. Me mande as linhas do registro. |
 | Quer ligar à mão, para ver o erro na tela | `cd C:\prontuario` e `.\.venv\Scripts\python.exe servidor.py` (pare a tarefa antes, para não dividir a porta). |
 
 ## 7. Segurança e limites
 
 - **HTTPS** (parte 5): enquanto o sistema é acessado por `http://IP:8000`, a senha trafega sem criptografia dentro da rede do escritório
-  (a página inicial lembra). Com o Tailscale ligado e o http fechado (`configurar-https.ps1 -FecharHttp`), tudo vai criptografado, o cookie do
+  (o quadro de avisos lembra). Com o Tailscale ligado e o http fechado (`configurar-https.ps1 -FecharHttp`), tudo vai criptografado, o cookie do
   login é só-HTTPS e a auditoria mostra o aparelho de cada acesso. Até lá, mantenha o Wi-Fi com senha forte e deixe visitantes em outra rede.
 - O firewall libera a porta 8000 só para a sub-rede local (e a fecha quando o http é fechado). **Não** redirecione portas no roteador.
 - O Windows 11 Home não tem o BitLocker completo. Em Configurações > Privacidade e segurança, veja se há

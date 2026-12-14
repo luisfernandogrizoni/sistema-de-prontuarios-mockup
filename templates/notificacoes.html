@@ -1,55 +1,128 @@
 {% extends "base.html" %}
 {% from "_voltar.html" import linha_voltar with context %}
 {#
-  As notificações da própria pessoa (notificacoes.py): as mais novas primeiro, as não lidas em destaque. Abrir a ficha de um acolhido marca como lidas as dela.
-  Variáveis: itens (as Notificacao), nao_lidas (quantas).
+  O sino: o que há de novo (as notificações da própria pessoa, notificacoes.py), o que está pendente (o quadro de avisos, avisos.py, igual para todos
+  conforme o que cada um pode fazer) e, por último, o que já foi lido. Abrir a ficha de um acolhido marca como lidas as notificações dela.
+  Variáveis: itens (as Notificacao, as mais novas primeiro), nao_lidas (quantas), tipos, avisos ({categoria: [Aviso]}).
 #}
 
 {% block titulo %}Notificações{% endblock %}
 
 {% block estilo %}
-  .lista-notificacoes { list-style: none; margin: 0; padding: 0; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; }
+  .lista-notificacoes { list-style: none; margin: 0 0 20px; padding: 0; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; }
   .lista-notificacoes li { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 13px 18px; border-bottom: 1px solid #f0f2f5; }
   .lista-notificacoes li:last-child { border-bottom: 0; }
   .lista-notificacoes li.nova { background: var(--info-suave); }
   .lista-notificacoes .texto { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
   .lista-notificacoes .texto small { display: block; margin-top: 2px; color: var(--suave); }
   .lista-notificacoes .tipo { flex: none; }
-  .vazio-notificacoes { padding: 26px 20px; color: var(--suave); }
-  .barra-notificacoes { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+  .barra-notificacoes { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 10px; }
+  .barra-notificacoes h2, .titulo-lidas { margin: 0 auto 0 0; font-size: 1rem; }
+  .titulo-lidas { margin: 0 0 10px; }
   .barra-notificacoes form { margin: 0; }
+
+  /* ---- quadro de avisos ---- */
+  .quadro { margin: 0 0 20px; scroll-margin-top: calc(var(--topo-h, 106px) + 12px); }            /* (106 = o topo em duas linhas, nas telas médias) */
+  .vazio-ok { display: flex; align-items: center; gap: 12px; color: var(--verde); font-weight: 600; padding: 4px 0; }
+  .vazio-ok .icone { width: 26px; height: 26px; }
+  .grupo-avisos { border-top: 1px solid #f0f2f5; }
+  .grupo-avisos:first-child { border-top: 0; }
+  .grupo-avisos summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 13px 20px; font-weight: 600; font-size: .92rem; }
+  .grupo-avisos summary::-webkit-details-marker { display: none; }
+  .grupo-avisos summary:hover { background: #fafbfc; }
+  .grupo-avisos summary .icone { margin-left: auto; color: var(--mais-suave); transition: transform .15s; }
+  .grupo-avisos[open] summary .icone { transform: rotate(180deg); }
+  ul.avisos { list-style: none; margin: 0; padding: 0 20px 8px; }
+  ul.avisos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 10px 0; border-top: 1px dashed #edf0f4; font-size: .88rem; }
+  ul.avisos li:first-child { border-top: 0; }
+  ul.avisos .acoes-aviso { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  ul.avisos form { margin: 0; }
+  ul.avisos .etiqueta-prazo { margin: 0 0 0 6px; vertical-align: 1px; }
+  @media (max-width: 640px) { ul.avisos li { grid-template-columns: 1fr; } ul.avisos .acoes-aviso { justify-content: flex-start; } }
+  @media (max-width: 520px) {
+    .quadro .bloco-topo { flex-wrap: wrap; }
+    .quadro .bloco-topo, .quadro .bloco-corpo, .grupo-avisos summary, ul.avisos { padding-left: 14px; padding-right: 14px; }
+  }
 {% endblock %}
 
+{% macro lista_de(itens, tipos) %}
+<ul class="lista-notificacoes">
+  {% for n in itens %}
+  <li class="{{ 'nova' if not n.lida_em }}">
+    <span class="tipo selo {{ 'desistiu' if n.tipo == 'baixa' else ('lista_espera' if n.tipo == 'vaga' else 'ativo') }}">{{ tipos.get(n.tipo, n.tipo) }}</span>
+    <span class="texto">{{ n.texto }}<small>{{ n.criado_em.strftime('%d/%m/%Y às %H:%M') }}{{ ' · lida em ' ~ n.lida_em.strftime('%d/%m/%Y às %H:%M') if n.lida_em else ' · não lida' }}</small></span>
+    {% if n.tipo == 'vaga' %}<a class="botao pequeno" href="{{ url_for('pagina_fila') }}#fila-{{ n.internacao_id }}">Abrir a lista de espera</a>
+    {% else %}<a class="botao pequeno secundario" href="{{ url_for('ficha', id=n.internacao_id) }}">Abrir ficha</a>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
 {% block conteudo %}
+{% set novas = itens | rejectattr('lida_em') | list %}
+{% set lidas = itens | selectattr('lida_em') | list %}
+{% set total_avisos = avisos.values() | map('length') | sum %}
 <main class="largo">
   {{ linha_voltar(url_for('home')) }}
   <div class="pagina-topo">
     <div class="titulo">
       <h1>Notificações</h1>
-      <p class="ajuda">O que aconteceu nas fichas e você precisa saber. Abrir a ficha marca como lida.</p>
     </div>
   </div>
 
+  {% with msgs = get_flashed_messages() %}
+    {% if msgs %}<ul class="mensagens">{% for m in msgs %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% endwith %}
+
   {% if nao_lidas %}
   <div class="barra-notificacoes">
+    <h2>Novas</h2>
     <form method="post" action="{{ url_for('marcar_notificacoes_lidas') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="botao secundario">Marcar todas como lidas ({{ nao_lidas }})</button></form>
+      <button class="botao pequeno secundario">Marcar todas como lidas ({{ nao_lidas }})</button></form>
   </div>
+  {{ lista_de(novas, tipos) }}
   {% endif %}
 
-  {% if itens %}
-  <ul class="lista-notificacoes">
-    {% for n in itens %}
-    <li class="{{ 'nova' if not n.lida_em }}">
-      <span class="tipo selo {{ 'desistiu' if n.tipo == 'baixa' else ('lista_espera' if n.tipo == 'vaga' else 'ativo') }}">{{ tipos.get(n.tipo, n.tipo) }}</span>
-      <span class="texto">{{ n.texto }}<small>{{ n.criado_em.strftime('%d/%m/%Y às %H:%M') }}{{ ' · lida em ' ~ n.lida_em.strftime('%d/%m/%Y às %H:%M') if n.lida_em else ' · não lida' }}</small></span>
-      {% if n.tipo == 'vaga' %}<a class="botao pequeno" href="{{ url_for('pagina_fila') }}#fila-{{ n.internacao_id }}">Abrir a lista de espera</a>
-      {% else %}<a class="botao pequeno secundario" href="{{ url_for('ficha', id=n.internacao_id) }}">Abrir ficha</a>{% endif %}
-    </li>
+  <section class="bloco quadro" id="avisos" aria-labelledby="t-avisos">
+    <div class="bloco-topo">
+      <h2 id="t-avisos"><svg class="icone"><use href="#i-alerta"/></svg>Quadro de avisos</h2>
+      <span class="bloco-nota">{% if total_avisos %}<span class="pilula alerta">{{ total_avisos }}</span>{% endif %}</span>
+    </div>
+    {% if not total_avisos %}
+      <div class="bloco-corpo"><div class="vazio-ok"><svg class="icone"><use href="#i-ok"/></svg>Nenhum aviso. Tudo em ordem.</div></div>
+    {% endif %}
+    {% for categoria, lista in avisos.items() %}
+      {# grupos de poucos avisos abrem sozinhos; o que tem prazo (sem "Ciente") abre sempre #}
+      <details class="grupo-avisos" {{ 'open' if total_avisos <= 8 or (lista | rejectattr('dispensavel') | list) }}>
+        <summary>{{ categoria }} <span class="pilula">{{ lista | length }}</span><svg class="icone"><use href="#i-chevron"/></svg></summary>
+        <ul class="avisos">
+          {% for a in lista %}
+          <li>
+            <span>{{ a.texto }}{% if a.etiqueta %} <span class="etiqueta-prazo {{ a.etiqueta[0] }}">{{ a.etiqueta[1] }}</span>{% endif %}</span>
+            <span class="acoes-aviso">
+              {% if a.url %}<a class="botao pequeno secundario" href="{{ a.url }}">{{ a.rotulo_url }}</a>{% endif %}
+              {% if a.acao and pode(a.acao.exige or 'acessos') %}
+                <form method="post" action="{{ a.acao.url }}"
+                      {% if a.acao.confirmar %}data-confirmar="{{ a.acao.confirmar }}"{% endif %}><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  {% for campo, valor in (a.acao.campos or {}).items() %}<input type="hidden" name="{{ campo }}" value="{{ valor }}">{% endfor %}
+                  <button class="botao pequeno{{ '' if a.acao.principal else ' secundario' }}">{{ a.acao.rotulo }}</button></form>
+              {% endif %}
+              {% if a.dispensavel and pode('triagem', 'admitir', 'internacao', 'baixa', 'envelope') %}
+              <form method="post" action="{{ url_for('aviso_ciente') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="chave" value="{{ a.chave }}">
+                <button class="botao pequeno secundario" title="Tirar do quadro sem corrigir">Ciente</button></form>
+              {% endif %}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
     {% endfor %}
-  </ul>
-  {% else %}
-    <div class="vazio-notificacoes">Nenhuma notificação por enquanto.</div>
+  </section>
+
+  {% if lidas %}
+  <h2 class="titulo-lidas">Já lidas</h2>
+  {{ lista_de(lidas, tipos) }}
   {% endif %}
 </main>
 {% endblock %}

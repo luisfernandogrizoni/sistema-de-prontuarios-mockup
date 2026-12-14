@@ -1,5 +1,5 @@
 """
-Quadro de avisos da home.
+Quadro de avisos (na tela de Notificações, o sino; o Início mostra só quantos são).
 
 Os avisos não ficam gravados: são calculados a cada vez a partir dos dados.
 Assim, quando alguém corrige o CPF ou preenche a data que faltava, o aviso
@@ -31,14 +31,13 @@ CATEGORIA_REJEICAO = "Parecer da rejeição a escrever"          # rejeitado na 
 CATEGORIA_ACOLHIMENTO = "Acolhimento social a finalizar"        # a triagem já aconteceu e o acolhimento social não foi finalizado
 CATEGORIA_SAUDE = "Ficha de saúde a finalizar"                  # a pessoa foi internada há pouco e a anamnese da ficha de saúde não foi finalizada (só a enfermeira vê)
 # Só cobra a ficha de quem entrou nos últimos dias: quem já estava na casa quando a ficha passou a ser digital tem a dela no papel, e cobrar de todos de
-# uma vez encheria a página inicial de pendências antigas (a ficha desses continua aberta para preencher).
+# uma vez encheria o quadro de pendências antigas (a ficha desses continua aberta para preencher).
 PRAZO_FICHA_DE_SAUDE_DIAS = 15
 CATEGORIA_ALTA = "Relatório de alta a escrever"           # a pessoa recebeu baixa e a assistente social ainda não finalizou o relatório de alta (só ela e o administrador veem)
-CATEGORIA_NOVO_PRONTUARIO = "Novo prontuário do Escritório"   # o Escritório cadastrou um prontuário (ou admitiu uma triagem) e a enfermeira ainda não abriu a ficha (só ela vê)
 CATEGORIA_POLOS = "Polos"                                 # funcionários com acesso ainda sem polo (só o administrador vê)
 
 # No servidor do escritório (servidor.py), o backup diário (backup.py) anota quando terminou. Passou deste
-# prazo sem backup, a página inicial avisa. 3 dias cobrem um fim de semana prolongado com o computador desligado.
+# prazo sem backup, o quadro avisa. 3 dias cobrem um fim de semana prolongado com o computador desligado.
 PRAZO_BACKUP = timedelta(days=3)
 CATEGORIA_BACKUP = "Backup do banco"
 # Cópia criptografada em pen-drives em rodízio (copia_externa.py): não configurada, pen-drive fora, hora de trocar, teste por fazer
@@ -71,11 +70,11 @@ def tempo_decorrido(dias):
     return "hoje" if dias == 0 else f"há {dias} dia{'' if dias == 1 else 's'}"
 
 
-def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_assinar_saude=False, novos_prontuarios=(), sem_polo=()):
+def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_assinar_saude=False, sem_polo=()):
     """`pode_servico_social`: quem olha é do Serviço Social (ou administrador); só para ele o aviso do acolhimento social
     leva direto ao formulário (os outros vão à ficha, onde veem se já foi feito, sem o conteúdo). `pode_assinar_saude`: quem olha é a enfermeira (assina
     a ficha de saúde); só para ela aparece o aviso das fichas de saúde a finalizar. `pode_servico_social` também decide quem vê a cobrança do relatório de alta.
-    `novos_prontuarios`: as notificações de prontuário novo que a enfermeira ainda não leu (notificacoes.do_quadro). `sem_polo`: os nomes dos funcionários com acesso
+    `sem_polo`: os nomes dos funcionários com acesso
     e sem polo definido (só o administrador recebe esta lista)."""
     avisos = []
     pessoas = db.session.execute(db.select(Pessoa)).scalars().all()
@@ -190,9 +189,6 @@ def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_
     avisos.extend(a for a in (_aviso_do_backup(),) if a)
     avisos.extend(_avisos_do_backup_externo())
     avisos.extend(_avisos_de_rede())
-    for n in novos_prontuarios:
-        avisos.append(Aviso(CATEGORIA_NOVO_PRONTUARIO, n.texto, _ficha(n.internacao), f"novoprontuario:{n.id}", dispensavel=False,
-                            etiqueta=("proximo", tempo_decorrido(max((hoje_no_brasil() - n.criado_em.date()).days, 0)))))
     if sem_polo:
         quantos = len(sem_polo)
         avisos.append(Aviso(CATEGORIA_POLOS,
@@ -208,7 +204,7 @@ def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_
         grupos[a.categoria].append(a)
     # o backup, o envelope pendente e o acolhimento social são tarefas, não correções de cadastro: vêm primeiro
     tarefas = (CATEGORIA_CONTA, CATEGORIA_REDE, CATEGORIA_MANUTENCAO, CATEGORIA_POLOS, CATEGORIA_BACKUP, CATEGORIA_BACKUP_EXTERNO, CATEGORIA_ENVELOPE, CATEGORIA_REJEICAO,
-               CATEGORIA_ACOLHIMENTO, CATEGORIA_SAUDE, CATEGORIA_ALTA, CATEGORIA_NOVO_PRONTUARIO)
+               CATEGORIA_ACOLHIMENTO, CATEGORIA_SAUDE, CATEGORIA_ALTA)
     return dict(sorted(grupos.items(), key=lambda g: (g[0] not in tarefas, g[0])))
 
 
@@ -230,7 +226,7 @@ def _aviso_do_backup():
 
 def _avisos_de_rede():
     """Só no servidor do escritório (AVISAR_BACKUP=1, e o servidor.py diz o modo de rede em MODO_DE_REDE_ATUAL): enquanto o acesso é por http, ou
-    enquanto o http da rede local segue aberto depois de ligar o HTTPS, a página inicial lembra (implantacao\\LEIA-ME.md, parte 5)."""
+    enquanto o http da rede local segue aberto depois de ligar o HTTPS, o quadro lembra (implantacao\\LEIA-ME.md, parte 5)."""
     if os.environ.get("AVISAR_BACKUP") != "1":
         return []
     modo = os.environ.get("MODO_DE_REDE_ATUAL")
@@ -273,4 +269,4 @@ def _aviso_do_envelope(i, hoje):
     etiqueta = None if dias is None else ("vencido" if atrasado else "proximo", tempo_decorrido(dias))
     return Aviso(CATEGORIA_ENVELOPE, texto, _ficha(i), f"envelope:{i.id}", etiqueta=etiqueta, dispensavel=False,
                  acao={"rotulo": "Chegou ao escritório", "url": url_for("registrar_envelope", id=i.id),
-                       "campos": {"situacao": "recebido", "voltar": "home"}, "principal": True, "exige": "envelope"})
+                       "campos": {"situacao": "recebido", "voltar": "avisos"}, "principal": True, "exige": "envelope"})

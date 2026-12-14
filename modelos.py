@@ -731,7 +731,7 @@ class Evento(db.Model):
 
 # =========================================================================
 class AvisoDispensado(db.Model):
-    """Avisos que alguém marcou como 'ciente' no quadro da home."""
+    """Avisos que alguém marcou como 'ciente' no quadro de avisos."""
     __tablename__ = "avisos_dispensados"
 
     chave: Mapped[str] = mapped_column(String(200), primary_key=True)

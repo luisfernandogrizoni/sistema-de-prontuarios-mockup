@@ -2,16 +2,16 @@
 Notificações entre os dois polos (cadastros.POLOS): o que um polo faz e o outro precisa ficar sabendo.
 
   * **Novo prontuário do Escritório** (PRONTUARIO_NOVO): quando alguém que não é do polo Saúde (o Escritório, o administrador) cadastra um prontuário novo ou admite uma
-    triagem, a enfermeira(o) recebe um aviso no quadro da página inicial. Ele some quando ela abre a ficha da pessoa, e só para ela: cada destinatário tem a sua
-    notificação, que não depende da dos outros (o "Ciente" do quadro vale para todos, por isso não serve aqui).
+    triagem, a enfermeira(o) recebe uma notificação, no sino. Ela passa a lida quando ela abre a ficha da pessoa, e só para ela: cada destinatário tem a sua
+    notificação, que não depende da dos outros (o "Ciente" do quadro de avisos vale para todos, por isso não serve aqui).
   * **Baixa** (BAIXA): quando alguém dá baixa em um interno (na prática, a enfermeira), o administrador e as assistentes sociais recebem uma notificação, no sino do
-    cabeçalho. A assistente social ainda ganha, no quadro, a cobrança do relatório de alta (avisos.py).
+    cabeçalho. A assistente social ainda ganha, no quadro de avisos (na mesma tela), a cobrança do relatório de alta (avisos.py).
   * **Vaga aberta** (VAGA): depois de uma baixa, se a categoria dela tem vaga a preencher e gente esperando na lista de espera (fila.py), quem registra triagens (o
     Escritório e o administrador) recebe a notificação "abriu vaga em tal categoria: chamar fulano". Ela leva à lista de espera, não à ficha.
   * Quem fez a ação nunca é avisado dela. Os destinatários são escolhidos pela **função** no cadastro (enfermeira(o), assistente social, administrador), não pelo
     polo inteiro. Só vale daqui para a frente: o que aconteceu antes de estas notificações existirem não vira aviso.
-  * O sino (o número de não lidas) e a lista de notificações (todas, as mais novas primeiro) são de cada pessoa; abrir a ficha de um acolhido marca como lidas as
-    notificações dela sobre ele.
+  * O sino aparece para todos: a tela dele traz as notificações da pessoa e o quadro de avisos. O número no sino conta só as notificações não lidas; abrir a
+    ficha de um acolhido marca como lidas as da pessoa sobre ele.
 
 Gravar uma notificação nunca derruba a tela: se algo falhar, vai para o registro do servidor e a ação que já deu certo segue.
 """
@@ -130,26 +130,11 @@ def nao_lidas(usuario):
     return db.session.execute(consulta).scalar() or 0
 
 
-def tem_alguma(usuario):
-    """A pessoa já recebeu alguma notificação (lida ou não)? É o que faz o sino aparecer para quem não é destinatário de nascença."""
-    if usuario is None:
-        return False
-    return db.session.execute(_do_usuario(usuario).with_only_columns(Notificacao.id).limit(1)).first() is not None
-
-
 def da_pessoa(usuario, limite=LIMITE_DA_LISTA):
     """As notificações da pessoa, as mais novas primeiro."""
     if usuario is None:
         return []
     return db.session.execute(_do_usuario(usuario).order_by(Notificacao.id.desc()).limit(limite)).scalars().all()
-
-
-def do_quadro(usuario):
-    """O que o quadro de avisos mostra à pessoa: os prontuários novos do Escritório que ela ainda não viu, o mais antigo primeiro."""
-    if usuario is None:
-        return []
-    consulta = _do_usuario(usuario).filter(Notificacao.tipo == PRONTUARIO_NOVO, Notificacao.lida_em.is_(None)).order_by(Notificacao.id)
-    return db.session.execute(consulta).scalars().all()
 
 
 # ====================================================================== marcar como lidas

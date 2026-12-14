@@ -8,7 +8,7 @@ Pedido do usuário em 2026-11-06. O sistema passa a separar os funcionários em 
 - Campo **Polo de trabalho** no cadastro do funcionário (Cadastros > Funcionários; só o administrador muda): **Escritório** ou **Saúde**.
 - **Escritório**: administrador, assistente social, equipe administrativa. **Saúde** (a casa de acolhida): enfermagem, psicologia, medicina, nutrição, coordenação.
 - Os dados são os mesmos para todos; o polo só restringe o que cada um faz e decide quem é avisado.
-- Quem ainda está *Não definido* vale **como antes** (só o nível de acesso decide), e a página inicial do administrador cobra o que falta.
+- Quem ainda está *Não definido* vale **como antes** (só o nível de acesso decide), e o quadro de avisos do administrador cobra o que falta.
 - O nível de acesso (Administrador, Operador, Consulta) continua valendo: o polo só restringe e direciona. O administrador passa por tudo.
 
 ## Quem faz o quê (com o nível já permitindo)
@@ -38,11 +38,12 @@ Dar baixa também não passa pelo formulário do prontuário: se quem salva não
 Cada destinatário tem a sua notificação (tabela `notificacoes`); quem fez a ação nunca é avisado dela, e só vale para o que acontece depois da atualização.
 
 - **Novo prontuário do Escritório** → a enfermeira(o) (função, não o polo inteiro). Quando alguém que não é do polo Saúde (o Escritório ou o administrador) cadastra um prontuário novo
-  (ativo) ou admite uma triagem, o aviso aparece no quadro de avisos da página inicial e some quando **ela** abre a ficha da pessoa. Um prontuário novo já encerrado (cadastro de histórico) não avisa.
+  (ativo) ou admite uma triagem, ela recebe a notificação no sino, que passa a lida quando **ela** abre a ficha da pessoa. Um prontuário novo já encerrado (cadastro de histórico) não avisa.
 - **Baixa** → o administrador e a assistente social (marca *Serviço Social*), no **sino** do cabeçalho: contador de não lidas, lista com histórico (`/notificacoes`) e "Marcar todas como
-  lidas". Abrir a ficha da pessoa também marca como lidas as notificações dela sobre ela. A baixa pode vir da lista de internos ou do formulário do prontuário. O sino só aparece para quem recebe
-  por função (administrador, assistente social) e para quem já recebeu alguma.
+  lidas". Abrir a ficha da pessoa também marca como lidas as notificações dela sobre ela. A baixa pode vir da lista de internos ou do formulário do prontuário. O número no sino conta só as não lidas.
 - O Escritório **não** é avisado quando a enfermeira cadastra ou admite.
+- O **sino aparece para todos**: a tela dele (`/notificacoes`) traz as notificações da pessoa e o **quadro de avisos** (`avisos.py`), que antes ficava no fim da página
+  inicial. No Início fica o card *Avisos*, com o número, que leva ao quadro.
 
 ## Relatório de alta (`relatorio_alta.py`)
 
@@ -54,7 +55,7 @@ O texto livre que a assistente social escreve quando a pessoa recebe baixa, de p
 - Mesmo molde do acolhimento social: **sigiloso** (escrevem a assistente social e o administrador; lê, sem editar, quem recebeu a permissão de ler os sigilosos; os outros só veem na ficha se
   foi feito); finalizar guarda data, hora e assinatura (exige o CRESS no cadastro); depois de finalizado ela ainda altera, e cada alteração vira uma versão no histórico, que só o administrador vê
   (`versoes.ALTA`). A trilha de auditoria registra salvar, finalizar, alterar e abrir, nunca o conteúdo.
-- **Cobrança** no quadro de avisos da assistente social (e do administrador), sem "Ciente", até finalizar: mostra há quantos dias foi a baixa e **fica vermelha depois de 7 dias**. Só cobra baixas
+- **Cobrança** no quadro de avisos (tela de Notificações) da assistente social (e do administrador), sem "Ciente", até finalizar: mostra há quantos dias foi a baixa e **fica vermelha depois de 7 dias**. Só cobra baixas
   dadas depois da atualização (`Internacao.baixa_em`); as de antes podem ter o relatório escrito pela ficha, mas não geram cobrança.
 
 ## Para quem for mexer

@@ -41,7 +41,7 @@ Dados fictícios e a identidade genérica, *Casa Exemplo*.
 
 - **Triagem** com agenda dos próximos dias e situação de cada pessoa (em admissão, lista de espera, desistência, rejeitada).
 - **Lista de espera** com uma fila por categoria (a vaga é por categoria), em ordem de chegada e com ajuste manual. Quando abre vaga, o sistema mostra quem chamar,
-  registra cada tentativa de contato com o dia combinado para ligar de novo e avisa no sino e na página inicial.
+  registra cada tentativa de contato com o dia combinado para ligar de novo e avisa no sino.
 - **Internação e prontuário digital**: a ficha tem abas por função (Resumo, Dados pessoais, Serviço Social, Saúde, Financeiro, Imprimir, Escaneados), guarda várias
   passagens da mesma pessoa, controla a volta do prontuário em papel depois da baixa e anexa os PDFs dos documentos assinados.
 - **Acolhimento social** e **ficha de saúde** (enfermagem): sigilosos, com rascunho salvo automaticamente. Depois de finalizados continuam podendo ser alterados, e cada

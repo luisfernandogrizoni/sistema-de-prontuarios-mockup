@@ -3,7 +3,7 @@ Sistema de Prontuários para comunidades terapêuticas
 
 Telas:
     /login, /sair, /senha           entrar, sair e alterar a própria senha (todo o resto exige login)
-    /                               home: indicadores, vagas por categoria, avisos e agenda dos próximos dias
+    /                               home: indicadores, vagas por categoria e agenda dos próximos dias
     /triagens                       lista de triagens (muda a situação pelo navegador)
     /triagens/nova                  formulário de triagem (?pessoa=<id> = paciente já cadastrado)
     /fila                           a lista de espera: uma fila por categoria em ordem de chegada (com ajuste manual), as vagas a preencher e quem chamar,
@@ -55,7 +55,7 @@ Organização:
     prontuario.py  regras do documento e geração do .docx
     modelos.py     tabelas (pessoas, internacoes, parcelas)
     servicos.py    regras de negócio: validar, gravar, mudar status, parcelas
-    avisos.py      quadro de avisos
+    avisos.py      quadro de avisos (na tela de Notificações; o Início mostra o número)
     copia_externa.py  cópia criptografada do backup em pen-drives em rodízio (usada pelo backup.py)
     permissoes.py  o que cada nível de acesso pode fazer e a regra de cada rota (nega por padrão)
     auditoria.py   a trilha de auditoria (quem fez o quê e quando); só se acrescenta
@@ -243,16 +243,8 @@ def _notificacoes_nao_lidas():
     return g.notificacoes_nao_lidas
 
 
-def _mostra_o_sino():
-    """O sino aparece para quem recebe notificações por função (administrador e assistente social) e para quem já recebeu alguma (a enfermeira, por exemplo)."""
-    if "mostra_o_sino" not in g:
-        funcionario = cadastros_.funcionario_do_usuario(g.get("usuario"))
-        g.mostra_o_sino = bool(_e_administrador() or (funcionario is not None and funcionario.servico_social) or notificacoes.tem_alguma(g.get("usuario")))
-    return g.mostra_o_sino
-
-
 def _sem_polo():
-    """Os nomes dos funcionários ativos, com login, que ainda não têm polo (o aviso do administrador na página inicial)."""
+    """Os nomes dos funcionários ativos, com login, que ainda não têm polo (o aviso do administrador no quadro de avisos)."""
     return [f.nome for f in cadastros_.funcionarios() if f.ativo and f.usuario and not cadastros_.polo_de(f)]
 
 
@@ -276,7 +268,7 @@ app.context_processor(lambda: {"quantos_rascunhos": _quantos_rascunhos, "quantos
                                "pode_escrever_saude": _SobDemanda(_pode_escrever_saude), "pode_assinar_saude": _SobDemanda(_pode_assinar_saude),
                                "pode_ler_saude": _SobDemanda(_pode_ler_saude), "pode_evoluir": _SobDemanda(_pode_evoluir),
                                "pode": permissoes.pode, "permissoes_js": permissoes.do_usuario, "restricao_da_conta": g.get("restricao_da_conta"),
-                               "notificacoes_nao_lidas": _notificacoes_nao_lidas, "mostra_o_sino": _mostra_o_sino})
+                               "notificacoes_nao_lidas": _notificacoes_nao_lidas})
 
 # filtros usados nos templates: {{ p.cpf | cpf }}, {{ i.inicio | data }} ...
 app.jinja_env.filters.update(cpf=fmt_cpf, rg=fmt_rg, cep=fmt_cep, data=fmt_data, hora=fmt_hora,
@@ -497,16 +489,20 @@ def csp_relatorio():
     return csrf.relatorio()
 
 
+def _avisos_de_quem_olha():
+    """O quadro de avisos para quem está logado (avisos.py): a tela de Notificações mostra os avisos, e o Início só o número deles."""
+    return gerar_avisos(_pode_servico_social(), contas.pendencias_da_conta(g.usuario), manutencao.avisos(app.instance_path) if _e_administrador() else (),
+                        pode_assinar_saude=_pode_assinar_saude(), sem_polo=_sem_polo() if _e_administrador() else ())
+
+
 # ===================================================================== home
 @app.get("/")
 def home():
     hoje = date.today()
     lista_de_vagas = gerar_vagas()
     retrato_da_fila = fila.resumo(lista_de_vagas, hoje)
-    return render_template("home.html", fila_chamar=fila.para_chamar(retrato_da_fila), fila_por_categoria=fila.na_fila_por_categoria(retrato_da_fila), avisos=gerar_avisos(_pode_servico_social(), contas.pendencias_da_conta(g.usuario),
-                                                  manutencao.avisos(app.instance_path) if _e_administrador() else (),
-                                                  pode_assinar_saude=_pode_assinar_saude(), novos_prontuarios=notificacoes.do_quadro(g.usuario),
-                                                  sem_polo=_sem_polo() if _e_administrador() else ()), vagas=lista_de_vagas, vagas_total=totais(lista_de_vagas),
+    return render_template("home.html", fila_chamar=fila.para_chamar(retrato_da_fila), fila_por_categoria=fila.na_fila_por_categoria(retrato_da_fila),
+                           avisos=_avisos_de_quem_olha(), vagas=lista_de_vagas, vagas_total=totais(lista_de_vagas),
                            resumo=painel.resumo(), agenda=painel.agenda(hoje=hoje),
                            contribuicoes=contribuicoes.do_mes(hoje) if permissoes.pode("financeiro") else None,       # o que entrou no mês: dado financeiro, só de quem tem a permissão
                            para_imprimir=painel.impressos_da_internacao(hoje=hoje) if permissoes.pode("documentos") else {"total": 0, "itens": []},
@@ -523,7 +519,7 @@ def aviso_ciente():
         db.session.add(AvisoDispensado(chave=chave))
         db.session.commit()
     _registrar_ciente(chave)
-    return redirect(url_for("home") + "#avisos")
+    return redirect(url_for("lista_notificacoes") + "#avisos")
 
 
 def _registrar_ciente(chave):
@@ -542,8 +538,9 @@ def _registrar_ciente(chave):
 
 @app.get("/notificacoes")
 def lista_notificacoes():
-    """As notificações de quem está logado, as mais novas primeiro (notificacoes.py): só as dele."""
-    return render_template("notificacoes.html", itens=notificacoes.da_pessoa(g.usuario), nao_lidas=notificacoes.nao_lidas(g.usuario), tipos=notificacoes.TIPOS)
+    """O sino: as notificações de quem está logado (notificacoes.py, só as dele) e o quadro de avisos."""
+    return render_template("notificacoes.html", itens=notificacoes.da_pessoa(g.usuario), nao_lidas=notificacoes.nao_lidas(g.usuario), tipos=notificacoes.TIPOS,
+                           avisos=_avisos_de_quem_olha())
 
 
 @app.post("/notificacoes/lidas")
@@ -557,7 +554,7 @@ def unificar_pessoas(manter, remover):
     servicos.unificar(_buscar(Pessoa, manter), _buscar(Pessoa, remover))
     auditoria.registrar("pessoa.unificar", "pessoa", manter, manter, f"o cadastro {remover} foi unificado no {manter}")
     flash("Cadastros unificados.")
-    return redirect(url_for("home") + "#avisos")
+    return redirect(url_for("lista_notificacoes") + "#avisos")
 
 
 @app.get("/api/pessoas")
@@ -734,7 +731,7 @@ def baixa_interno(id):
 
 @app.post("/internacoes/<int:id>/envelope")
 def registrar_envelope(id):
-    """Onde está o prontuário em papel de quem recebeu baixa. Chamado pelo quadro de avisos (voltar=home)
+    """Onde está o prontuário em papel de quem recebeu baixa. Chamado pelo quadro de avisos (voltar=avisos)
     e pelo cartão da ficha."""
     internacao = _buscar(Internacao, id)
     erro = servicos.registrar_envelope(internacao, request.form.get("situacao"))
@@ -746,8 +743,8 @@ def registrar_envelope(id):
         flash(f"Prontuário de {internacao.pessoa.nome} registrado como recebido no escritório.")
     else:
         flash(f"Prontuário de {internacao.pessoa.nome} registrado como ainda na casa de acolhida.")
-    if request.form.get("voltar") == "home":
-        return redirect(url_for("home") + "#avisos")
+    if request.form.get("voltar") == "avisos":
+        return redirect(url_for("lista_notificacoes") + "#avisos")
     return redirect(url_for("ficha", id=id) + "#envelope")
 
 
