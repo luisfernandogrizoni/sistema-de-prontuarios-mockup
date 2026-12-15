@@ -474,8 +474,10 @@ class MovimentoDinheiro(db.Model):
     """Um lançamento do dinheiro que um interno deixa guardado com a casa (dinheiro.py): uma "entrada" (o que foi deixado), uma "autorizacao" de gasto (itens com o
     valor máximo de cada um, que a pessoa assina; depois se registra o que foi gasto de fato), uma "entrega" (autorização para entregar um valor a um familiar; depois se
     registra a entrega) ou uma "devolucao". É da PESSOA, não de uma internação: o saldo continua
-    valendo se ela voltar. Valores em centavos (somar float erra). Nada se apaga pela tela: lançamento errado é anulado e continua à vista."""
+    valendo se ela voltar. Valores em centavos (somar float erra). Quem lança não apaga: lançamento errado é anulado e continua à vista; só o administrador exclui de vez.
+    O número é o `id` e sai impresso na autorização assinada: por isso a tabela é AUTOINCREMENT, para que o número de um lançamento excluído não volte a valer para outro."""
     __tablename__ = "movimentos_dinheiro"
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(primary_key=True)
     pessoa_id: Mapped[int] = mapped_column(ForeignKey("pessoas.id"), index=True)

@@ -9,7 +9,8 @@ O dinheiro que os internos deixam guardado com a casa, para o escritório contro
   * DEVOLUÇÃO: o que sobra é devolvido à pessoa, com recibo.
 
 Saldo = entradas - devoluções - gastos e entregas registrados. Disponível = saldo - o reservado em autorizações ainda não cumpridas.
-O dinheiro é da pessoa (não de uma internação) e é sempre contado em centavos. Nada se apaga: o que foi lançado errado é anulado.
+O dinheiro é da pessoa (não de uma internação) e é sempre contado em centavos. Quem lança não apaga nada: o que foi lançado errado é anulado.
+Só o administrador exclui um lançamento de vez (excluir): some do banco e do histórico, sem volta.
 """
 
 import re
@@ -290,6 +291,19 @@ def anular(movimento, quem):
     if movimento.tipo == "entrada" and saldo(movimento.pessoa).disponivel < movimento.valor_centavos:
         return "Este dinheiro já foi gasto, devolvido ou está reservado: anule antes esses lançamentos."
     movimento.anulado_em, movimento.anulado_por = datetime.now(), quem
+    db.session.commit()
+    return None
+
+
+ROTULOS = {"entrada": "Dinheiro deixado", "autorizacao": "Autorização", "entrega": "Entrega a familiar", "devolucao": "Devolução"}
+
+
+def excluir(movimento):
+    """Tira um lançamento do banco, sem volta (só o administrador chega aqui: quem confere é a rota). Um já anulado não conta para nada e sai sem mais; um que vale só sai
+    se o saldo continuar fechando, como na anulação: o dinheiro que entrou não pode ser tirado depois de gasto, devolvido ou reservado. Devolve o erro, ou None."""
+    if not movimento.anulado_em and movimento.tipo == "entrada" and saldo(movimento.pessoa).disponivel < movimento.valor_centavos:
+        return "Este dinheiro já foi gasto, devolvido ou está reservado: anule ou exclua antes esses lançamentos."
+    db.session.delete(movimento)                  # os itens vão junto (cascade)
     db.session.commit()
     return None
 

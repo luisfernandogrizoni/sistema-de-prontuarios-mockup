@@ -151,6 +151,9 @@ def migrar(db):
         db.session.execute(text("ALTER TABLE movimentos_dinheiro ADD COLUMN destinatario_cpf VARCHAR(20) NOT NULL DEFAULT ''"))
         db.session.commit()
 
+    # 6m) dinheiro guardado: o administrador pode excluir de vez um lançamento, e o número impresso na autorização não pode passar a valer para outro: a tabela vira AUTOINCREMENT
+    _movimentos_sem_numero_repetido(db)
+
     # 6) o relatório de rejeição virou o parecer do acolhimento social: o que já foi escrito passa para lá
     _rejeicoes_para_o_acolhimento(db)
 
@@ -165,6 +168,28 @@ def migrar(db):
 # A permissão "baixa" se dividiu em duas (dar baixa x registrar a chegada do envelope em papel) e "triagem" ganhou a "admitir": quem já tinha escolhido o nível
 # mínimo da antiga, nas Permissões, continua com a mesma escolha nas novas (senão elas voltariam ao padrão de fábrica sem ninguém pedir).
 HERDEIRAS = (("envelope", "baixa"), ("admitir", "triagem"))
+
+
+def _movimentos_sem_numero_repetido(db):
+    """O SQLite dá ao lançamento novo o maior número + 1: sem AUTOINCREMENT, excluir o último faria o próximo repetir o número de um papel que já foi impresso e assinado.
+    Uma tabela que já existe sem isso é refeita (cria a nova, copia, tira a velha, troca o nome: o roteiro que a documentação do SQLite indica), com tudo o que ela tem."""
+    from sqlalchemy.schema import CreateTable
+    from modelos import MovimentoDinheiro
+
+    with db.engine.connect() as conexao:        # como o _colunas: pela conexão do motor, sem abrir transação na sessão
+        atual = conexao.execute(text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'movimentos_dinheiro'")).scalar()
+    if not atual or "AUTOINCREMENT" in atual.upper():
+        return                                  # não existe ainda (o create_all a faz certa) ou já está certa
+    tabela = MovimentoDinheiro.__table__
+    criar = str(CreateTable(tabela).compile(dialect=db.engine.dialect))
+    db.session.execute(text(criar.replace("CREATE TABLE movimentos_dinheiro ", "CREATE TABLE movimentos_dinheiro_nova ", 1)))
+    colunas = ", ".join(c.name for c in tabela.columns if c.name in _colunas(db, "movimentos_dinheiro"))
+    db.session.execute(text(f"INSERT INTO movimentos_dinheiro_nova ({colunas}) SELECT {colunas} FROM movimentos_dinheiro"))
+    db.session.execute(text("DROP TABLE movimentos_dinheiro"))
+    db.session.execute(text("ALTER TABLE movimentos_dinheiro_nova RENAME TO movimentos_dinheiro"))
+    db.session.commit()
+    for indice in tabela.indexes:               # os índices iam junto com a tabela velha
+        indice.create(db.engine, checkfirst=True)
 
 
 def _permissoes_dos_polos(db):

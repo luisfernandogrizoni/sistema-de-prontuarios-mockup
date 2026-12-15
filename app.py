@@ -1170,6 +1170,22 @@ def dinheiro_anular(id):
     return redirect(_voltar_do_dinheiro(movimento.pessoa))
 
 
+@app.post("/dinheiro/<int:id>/excluir")
+def dinheiro_excluir(id):
+    """Excluir de vez um lançamento (anulado ou não): só o administrador; o histórico dele some. O registro fica na auditoria, sem valores."""
+    movimento = _lancamento(id)
+    pessoa = movimento.pessoa
+    if not _e_administrador():
+        flash("Só o administrador pode excluir um lançamento do dinheiro. Para tirar das contas, use Anular.")
+        return redirect(_voltar_do_dinheiro(pessoa))
+    qual = f"{dinheiro.ROTULOS[movimento.tipo]} nº {movimento.id}"
+    erro = dinheiro.excluir(movimento)
+    if not erro:
+        auditoria.registrar("dinheiro.excluir", "pessoa", pessoa.id, pessoa.id, qual)
+    flash(erro or f"{qual} excluído do banco.")
+    return redirect(_voltar_do_dinheiro(pessoa))
+
+
 def _papel_do_dinheiro(id):
     """O lançamento que tem papel: as autorizações (para assinar) e o recibo de devolução."""
     movimento = _lancamento(id)

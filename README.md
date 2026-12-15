@@ -57,7 +57,7 @@ Dados fictícios e a identidade genérica, *Casa Exemplo*.
 - Convênios cadastráveis, vagas por categoria, contribuições por faixa de valor, parcelas com a forma de pagamento (dinheiro ou Pix) e aviso de inadimplência. O Início e o
   relatório do ano mostram o total por forma de pagamento.
 - **Dinheiro deixado pelos acolhidos**: o que foi deixado, a autorização do dia (itens e valor máximo, com nome e CPF para assinar), a autorização para entregar um valor a um familiar, a compra registrada item a item,
-  a devolução com recibo e o saldo de cada um. Nada se apaga: lançamento errado é anulado.
+  a devolução com recibo e o saldo de cada um. Quem lança não apaga: lançamento errado é anulado (e só o administrador exclui de vez).
 - Relatórios (internos ativos por convênio e por mês, quem passou pela casa no ano, contribuições), com opção de mostrar só as iniciais.
 - Painel inicial com indicadores, avisos e agenda; busca, filtros e páginas feitos no servidor.
 - Importação de histórico a partir de planilha, com simulação antes de gravar e relatório do que entrou e do que ficou para conferir.

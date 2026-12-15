@@ -1,7 +1,7 @@
 {#
   As peças do dinheiro guardado (dinheiro.py) que o prontuário (aba Financeiro) e a tela "Dinheiro guardado" usam do mesmo jeito. As janelas são
   templates/_janelas_dinheiro.html e quem as abre é static/dinheiro.js (botões com data-dinheiro). `de`: "lista" quando quem mostra é a tela do dinheiro
-  (o papel e o "anular" voltam para ela), "ficha" no prontuário. Só entra na página de quem tem a permissão `financeiro`.
+  (o papel, o "anular" e o "excluir" voltam para ela), "ficha" no prontuário. Só entra na página de quem tem a permissão `financeiro`.
 #}
 
 {# o que se faz com o dinheiro de uma pessoa: o principal é a autorização (ou, sem saldo, anotar o que foi deixado) #}
@@ -18,6 +18,16 @@
   {% else %}
     <button type="button" class="botao suave pequeno" data-dinheiro="entrada" data-pessoa='{{ dados }}'>Dinheiro deixado</button>
   {% endif %}
+{%- endmacro %}
+
+{# excluir de vez um lançamento: só o administrador (quem confere é a rota; aqui o botão nem aparece). `no_menu`: dentro do ⋯; senão, um botão (o anulado não tem mais nada a fazer) #}
+{% macro excluir(m, de, no_menu=true) -%}
+  <form method="post" action="{{ url_for('dinheiro_excluir', id=m.id) }}"
+        data-confirmar="Excluir de vez {{ 'este lançamento anulado' if m.anulado_em else 'este lançamento' }} de {{ m.pessoa.nome }}? Ele some do histórico e não tem volta.{{ '' if m.anulado_em else ' Para só tirar das contas, use Anular.' }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="de" value="{{ de }}">
+    {% if no_menu %}<button class="item-perigo"><svg class="icone"><use href="#i-lixeira"/></svg>Excluir</button>
+    {% else %}<button class="botao secundario pequeno perigo">Excluir</button>{% endif %}
+  </form>
 {%- endmacro %}
 
 {# um lançamento, numa linha: o que é, os itens, o valor e o que ainda se pode fazer com ele #}
@@ -61,7 +71,9 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="de" value="{{ de }}">
             <button class="item-perigo"><svg class="icone"><use href="#i-fechar"/></svg>{{ 'Cancelar' if m.aguardando else 'Anular' }}</button>
           </form>
+          {% if e_administrador %}{{ excluir(m, de) }}{% endif %}
         </div></details>
+    {% elif e_administrador %}{{ excluir(m, de, false) }}
     {% endif %}
   </div>
   {% if m.itens %}

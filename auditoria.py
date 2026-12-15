@@ -106,6 +106,7 @@ ACOES = {
     "dinheiro.devolucao": ("alteracao", "Anotou a devolução do dinheiro de um interno"),
     "dinheiro.corrigir": ("alteracao", "Editou um lançamento do dinheiro de um interno"),
     "dinheiro.anular": ("alteracao", "Anulou um lançamento do dinheiro de um interno"),
+    "dinheiro.excluir": ("alteracao", "Excluiu de vez um lançamento do dinheiro de um interno, sem volta"),
     "pessoa.unificar": ("alteracao", "Unificou dois cadastros"),
     "registro.excluir": ("alteracao", "Excluiu um registro (foi para a lixeira)"),
     "registro.restaurar": ("alteracao", "Restaurou um registro da lixeira"),
@@ -262,7 +263,7 @@ LEITURAS = {
 # registradas no ponto exato em que a ação deu certo (app.py, autenticacao.py, permissoes.py)
 EXPLICITAS = {
     "login", "sair", "alterar_senha", "aviso_ciente", "unificar_pessoas", "salvar_triagem", "mudar_status", "registrar_contato_fila", "mover_na_fila", "internar_da_triagem", "baixa_interno", "registrar_envelope",
-    "gerar", "lancar_parcela", "excluir_parcela", "mudar_forma_da_parcela", "dinheiro_entrada", "dinheiro_autorizar", "dinheiro_devolver", "dinheiro_compra", "dinheiro_anular", "dinheiro_editar", "dinheiro_autorizar_entrega", "dinheiro_entrega", "excluir_registro", "restaurar_registro", "apagar_registro",
+    "gerar", "lancar_parcela", "excluir_parcela", "mudar_forma_da_parcela", "dinheiro_entrada", "dinheiro_autorizar", "dinheiro_devolver", "dinheiro_compra", "dinheiro_anular", "dinheiro_excluir", "dinheiro_editar", "dinheiro_autorizar_entrega", "dinheiro_entrega", "excluir_registro", "restaurar_registro", "apagar_registro",
     "novo_convenio", "editar_convenio", "novo_funcionario", "novo_nivel", "editar_nivel", "mover_nivel", "salvar_permissoes",
     "pagina_auditoria", "exportar_auditoria", "login_codigo", "esqueci_senha", "redefinir_senha", "enviar_codigo_email", "confirmar_email",
     "ativar_autenticador", "desativar_autenticador", "marcar_revisao", "descartar_rascunho", "marcar_conferido",
