@@ -39,7 +39,8 @@ CATEGORIA_POLOS = "Polos"                                 # funcionários com ac
 CATEGORIA_DINHEIRO = "Dinheiro de interno a devolver"     # saiu da casa e ainda tem dinheiro guardado (só quem cuida do financeiro vê)
 
 # No servidor do escritório (servidor.py), o backup diário (backup.py) anota quando terminou. Passou deste
-# prazo sem backup, o quadro avisa. 3 dias cobrem um fim de semana prolongado com o computador desligado.
+# prazo sem backup, o quadro avisa. 3 dias cobrem um fim de semana prolongado com o computador desligado. (As pendências do sistema, que são esta, a da cópia
+# externa e a da rede, só o administrador vê.)
 PRAZO_BACKUP = timedelta(days=3)
 CATEGORIA_BACKUP = "Backup do banco"
 # Cópia criptografada em pen-drives em rodízio (copia_externa.py): não configurada, pen-drive fora, hora de trocar, teste por fazer
@@ -72,12 +73,13 @@ def tempo_decorrido(dias):
     return "hoje" if dias == 0 else f"há {dias} dia{'' if dias == 1 else 's'}"
 
 
-def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_assinar_saude=False, sem_polo=(), pode_dinheiro=False):
+def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_assinar_saude=False, sem_polo=(), pode_dinheiro=False, e_administrador=False):
     """`pode_servico_social`: quem olha é do Serviço Social (ou administrador); só para ele o aviso do acolhimento social
     leva direto ao formulário (os outros vão à ficha, onde veem se já foi feito, sem o conteúdo). `pode_assinar_saude`: quem olha é a enfermeira (assina
     a ficha de saúde); só para ela aparece o aviso das fichas de saúde a finalizar. `pode_servico_social` também decide quem vê a cobrança do relatório de alta.
     `sem_polo`: os nomes dos funcionários com acesso
-    e sem polo definido (só o administrador recebe esta lista)."""
+    e sem polo definido (só o administrador recebe esta lista). `e_administrador`: quem olha é o administrador; só ele recebe as pendências do próprio sistema (o backup do
+    dia, a cópia externa e a segurança da rede): quem opera o dia a dia não tem o que fazer com elas."""
     avisos = []
     pessoas = db.session.execute(db.select(Pessoa)).scalars().all()
     internacoes = db.session.execute(db.select(Internacao)).scalars().all()
@@ -190,9 +192,10 @@ def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_
 
     dispensados = set(db.session.execute(db.select(AvisoDispensado.chave)).scalars())
     avisos = [a for a in avisos if a.chave not in dispensados]
-    avisos.extend(a for a in (_aviso_do_backup(),) if a)
-    avisos.extend(_avisos_do_backup_externo())
-    avisos.extend(_avisos_de_rede())
+    if e_administrador:
+        avisos.extend(a for a in (_aviso_do_backup(),) if a)
+        avisos.extend(_avisos_do_backup_externo())
+        avisos.extend(_avisos_de_rede())
     if sem_polo:
         quantos = len(sem_polo)
         avisos.append(Aviso(CATEGORIA_POLOS,

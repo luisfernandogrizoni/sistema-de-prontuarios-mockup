@@ -19,7 +19,7 @@ Diferenças para o uso no seu computador (python app.py):
   * não é o modo de desenvolvimento: sem recarga automática e sem páginas de depuração;
   * nos modos "http" e "misto" aceita o login em http (SESSAO_SEM_HTTPS=1): a rede interna não tem HTTPS e, sem isso, o
     cookie do login (marcado "só HTTPS") nunca voltaria e ninguém conseguiria entrar;
-  * a página inicial avisa se o backup diário parar de funcionar (AVISAR_BACKUP=1);
+  * o quadro de avisos avisa o administrador (só ele) se o backup diário parar de funcionar (AVISAR_BACKUP=1);
   * os erros vão para logs/servidor.log. Acessos NÃO são registrados (o endereço traz buscas
     por nome) e os erros do banco não mostram os valores gravados.
 

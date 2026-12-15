@@ -156,7 +156,9 @@ plugue o outro. Quem troca não precisa lembrar sozinho: na sexta (e em qualquer
 inicial** abre um pop-up **"Hora de trocar o pen-drive do backup"**, uma vez por dia em cada computador, até a troca ser feita;
 na sexta de manhã ele manda esperar até as 18:45, quando o backup do dia termina. Além disso, o quadro de avisos avisa quando o
 mesmo pen-drive passa de 7 dias plugado, quando falta plugar o pen-drive (mais de 3 dias sem cópia) e quando os dois estão plugados ao mesmo tempo. A tela
-**Cadastros > Backup** (só o administrador) mostra cada pen-drive, desde quando está plugado e a última cópia.
+**Cadastros > Backup** (só o administrador) mostra cada pen-drive, desde quando está plugado e a última cópia. O pop-up e os avisos do backup,
+da cópia externa e da segurança da rede aparecem **só para o administrador**: os operadores comuns não recebem as pendências do sistema
+(quem faz a troca do pen-drive precisa ser o administrador, ou ele avisa quem faz).
 
 **Teste de restauração (a cada 3 meses):** com um pen-drive plugado, no servidor:
 

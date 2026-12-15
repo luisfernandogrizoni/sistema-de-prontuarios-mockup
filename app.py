@@ -494,7 +494,8 @@ def csp_relatorio():
 def _avisos_de_quem_olha():
     """O quadro de avisos para quem está logado (avisos.py): a tela de Notificações mostra os avisos, e o Início só o número deles."""
     return gerar_avisos(_pode_servico_social(), contas.pendencias_da_conta(g.usuario), manutencao.avisos(app.instance_path) if _e_administrador() else (),
-                        pode_assinar_saude=_pode_assinar_saude(), sem_polo=_sem_polo() if _e_administrador() else (), pode_dinheiro=permissoes.pode("financeiro"))
+                        pode_assinar_saude=_pode_assinar_saude(), sem_polo=_sem_polo() if _e_administrador() else (), pode_dinheiro=permissoes.pode("financeiro"),
+                        e_administrador=_e_administrador())        # (as pendências do sistema: backup, cópia externa e rede, são só dele)
 
 
 # ===================================================================== home
@@ -511,7 +512,7 @@ def home():
                            dias_da_agenda=painel.DIAS_DA_AGENDA, fim_do_tratamento=painel.tratamentos_a_finalizar(hoje=hoje),
                            hoje_por_extenso=painel.data_por_extenso(hoje),
                            na_lixeira=exclusao.quantos_excluidos() if _e_administrador() else 0,     # o que os operadores excluíram
-                           lembrete_da_troca=copia_externa.lembrete_de_troca(app.instance_path) if os.environ.get("AVISAR_BACKUP") == "1" else None)
+                           lembrete_da_troca=copia_externa.lembrete_de_troca(app.instance_path) if os.environ.get("AVISAR_BACKUP") == "1" and _e_administrador() else None)     # o pen-drive é do administrador
 
 
 @app.post("/avisos/ciente")

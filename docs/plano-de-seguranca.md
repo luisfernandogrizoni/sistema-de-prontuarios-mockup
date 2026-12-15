@@ -391,7 +391,7 @@ isso protege de vírus, de erro e de pen-drive que estraga, mas **não de incên
   ser feita; na sexta de manhã manda esperar até as 18:45. A versão por **e-mail** (fase 3) sai pela tarefa do backup, uma vez por dia, para o e-mail principal.
 - **Tarefas**: o backup das 18:30 leva a cópia externa junto; a tarefa *Prontuario - copia externa* roda de hora em hora das 8h às
   20h e cobre o pen-drive plugado depois. **Falha da cópia externa nunca cancela o backup do dia nem a atualização.**
-- **Avisos na página inicial** (no servidor do escritório): cópia externa não configurada; nenhum pen-drive preparado; mais de 3
+- **Avisos do sistema** (no servidor do escritório; no quadro de avisos e no pop-up da troca, **só para o administrador**: os operadores comuns não recebem as pendências do sistema): cópia externa não configurada; nenhum pen-drive preparado; mais de 3
   dias sem cópia ("o pen-drive está plugado?"); mesmo pen-drive plugado há 7 dias ou mais ("leve o A para fora e plugue o B");
   os dois plugados ao mesmo tempo; teste de restauração por fazer (depois de 7 dias) e a cada ~100 dias.
 - **Cadastros > Backup** (só administrador): cada pen-drive, desde quando está plugado, última cópia, backup do dia, teste de
