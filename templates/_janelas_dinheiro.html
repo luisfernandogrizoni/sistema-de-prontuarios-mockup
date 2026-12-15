@@ -1,0 +1,166 @@
+{# As janelas do dinheiro guardado (e o estilo das peças de _dinheiro.html): as mesmas no prontuário e na tela "Dinheiro guardado". Quem abre é
+   static/dinheiro.js. Só entra na página de quem tem a permissão `financeiro`. Variável opcional: escolhas (na tela do dinheiro: quem pode deixar dinheiro). #}
+<style nonce="{{ csp_nonce() }}">
+  .din-saldos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+  .din-saldos div { padding: 10px 12px; border: 1px solid var(--borda); border-radius: var(--r-md); }
+  .din-saldos dt { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); }
+  .din-saldos dd { margin: 2px 0 0; font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .din-saldos .destaque { background: var(--verde-claro); border-color: var(--verde-borda); }
+  .din-botoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .din-lista { list-style: none; margin: 0; padding: 0; }
+  .din-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 14px; align-items: start; padding: 12px 0; border-top: 1px solid #f0f2f5; }
+  .din-info { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; }
+  .din-info strong a { color: inherit; text-decoration: none; }
+  .din-info strong a:hover { text-decoration: underline; }
+  .din-detalhe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; font-size: .84rem; color: var(--suave); }
+  .din-itens-lidos { grid-area: 2 / 1; list-style: none; margin: 0; padding: 0; max-width: 420px; font-size: .86rem; overflow-wrap: anywhere; }
+  .din-itens-lidos li { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; }
+  .din-itens-lidos li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .din-valor { grid-area: 1 / 2; text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .din-valor small { display: block; font-weight: 500; color: var(--suave); }
+  .din-valor.entra { color: var(--verde); }
+  .din-valor.reservado { color: var(--ambar); }
+  .din-acoes { grid-area: 1 / 3; display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+  .din-acoes form { margin: 0; }
+  .din-linha.anulado .din-info > strong, .din-linha.anulado > .din-itens-lidos, .din-linha.anulado .din-valor { text-decoration: line-through; color: var(--suave); }
+  .din-quadro { margin: 0 0 var(--e4); background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+  .din-quadro > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 12px 18px; border-bottom: 1px solid var(--borda); }
+  .din-quadro > header h2 { margin: 0; font-size: 1.05rem; }
+  .din-quadro .din-linha { padding-left: 18px; padding-right: 18px; }
+  .din-quadro .din-linha:first-child { border-top: 0; }
+  dialog.janela-dinheiro { width: min(540px, calc(100vw - 24px)); }
+  .din-numero { margin: 0 0 12px; font-size: .92rem; }
+  .din-item { display: grid; grid-template-columns: minmax(0, 1fr) 118px 34px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .din-item button { border: 0; background: none; color: var(--suave); cursor: pointer; padding: 6px; border-radius: var(--r-sm); }
+  .din-item button:hover { background: var(--neutro-suave); color: var(--texto); }
+  .din-compra { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 10px; align-items: center; margin-bottom: 8px; overflow-wrap: anywhere; }
+  .din-compra small { display: block; color: var(--suave); }
+  @media (min-width: 641px) { .din-botoes:not(.area-acoes) .menu-mais { left: 0; right: auto; } }       /* no cartão o "⋯" fica à esquerda: o menu abre para a direita */
+  @media (max-width: 640px) {
+    .din-linha { grid-template-columns: minmax(0, 1fr) auto; }
+    .din-itens-lidos { grid-column: 1 / -1; max-width: none; }
+    .din-acoes { grid-area: 3 / 1 / 4 / -1; }                 /* os botões embaixo, à direita: o menu "⋯" abre para dentro da tela */
+    .din-botoes details.mais { margin-left: auto; }
+    .din-item { grid-template-columns: minmax(0, 1fr) 90px 28px; gap: 6px; }
+    .din-item input { padding-left: 9px; padding-right: 6px; }
+    .din-compra { grid-template-columns: minmax(0, 1fr) 100px; }
+    .din-saldos { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .din-saldos div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; }
+    .din-quadro .din-linha { padding-left: 14px; padding-right: 14px; }
+  }
+  .din-anulados { margin-top: 8px; font-size: .92rem; }
+  .din-anulados > summary { cursor: pointer; color: var(--suave); font-weight: 600; width: fit-content; }
+  @media print { .din-acoes, .din-botoes, .din-anulados { display: none !important; } }
+</style>
+
+<dialog id="dinheiro-entrada" class="janela-dinheiro" aria-labelledby="titulo-dinheiro-entrada">
+  <form>
+    <h2 id="titulo-dinheiro-entrada"><span data-editando hidden>Editar: </span>Dinheiro deixado<span data-de-quem></span></h2>
+    <div class="grade">
+      {% if escolhas is defined %}
+      <label class="c6" data-campo-pessoa>Interno *
+        <select name="pessoa"><option value="">—</option>{% for e in escolhas %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <label class="c3">Data *<input type="date" name="data" required></label>
+      <label class="c3">Valor (R$) *<input type="number" name="valor" step="0.01" min="0.01" inputmode="decimal" required></label>
+      <label class="c3">Como *
+        <select name="forma" required><option value="" selected disabled>Escolha</option>{% for chave, nome in formas_de_pagamento.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select></label>
+      <label class="c3">Quem entregou<input name="observacao" maxlength="200" autocomplete="off"></label>
+    </div>
+    <p class="erro" data-erro role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="botao secundario" data-fechar>Cancelar</button>
+      <button class="botao" data-confirma>Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dinheiro-autorizacao" class="janela-dinheiro" aria-labelledby="titulo-dinheiro-autorizacao">
+  <form>
+    <h2 id="titulo-dinheiro-autorizacao"><span data-editando hidden>Editar: </span>Autorização de <span data-nome></span></h2>
+    <p class="din-numero">Disponível: <strong data-disponivel></strong></p>
+    <div class="grade"><label class="c3">Data *<input type="date" name="data" required></label></div>
+    <div data-itens></div>
+    <button type="button" class="botao secundario pequeno" data-mais-item><svg class="icone"><use href="#i-mais"/></svg>Item</button>
+    <p class="din-numero">Total: <strong data-total></strong></p>
+    <p class="erro" data-erro role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="botao secundario" data-fechar>Cancelar</button>
+      <button class="botao" data-confirma>Emitir</button>
+    </div>
+  </form>
+  <template data-modelo-item>
+    <div class="din-item">
+      <input name="descricao" maxlength="120" placeholder="O que comprar" aria-label="O que vai ser comprado" autocomplete="off">
+      <input name="valor" type="number" step="0.01" min="0.01" placeholder="Até R$" aria-label="Até quanto, em reais" inputmode="decimal">
+      <button type="button" data-tirar-item aria-label="Tirar o item"><svg class="icone"><use href="#i-fechar"/></svg></button>
+    </div>
+  </template>
+</dialog>
+
+<dialog id="dinheiro-compra" class="janela-dinheiro" aria-labelledby="titulo-dinheiro-compra">
+  <form>
+    <h2 id="titulo-dinheiro-compra">Compra de <span data-nome></span></h2>
+    <p class="din-numero">Autorizado: <strong data-autorizado></strong></p>
+    <div class="grade"><label class="c3">Data da compra *<input type="date" name="data" required></label></div>
+    <div data-itens></div>
+    <p class="din-numero">Gasto: <strong data-total></strong></p>
+    <p class="erro" data-erro role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="botao secundario" data-fechar>Cancelar</button>
+      <button class="botao" data-confirma>Registrar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dinheiro-familiar" class="janela-dinheiro" aria-labelledby="titulo-dinheiro-familiar">
+  <form>
+    <h2 id="titulo-dinheiro-familiar"><span data-editando hidden>Editar: </span>Entrega a familiar de <span data-nome></span></h2>
+    <p class="din-numero">Disponível: <strong data-disponivel></strong></p>
+    <div class="grade">
+      <label class="c3">Data *<input type="date" name="data" required></label>
+      <label class="c3">Valor (R$) *<input type="number" name="valor" step="0.01" min="0.01" inputmode="decimal" required></label>
+      <label class="c3">Como *
+        <select name="forma" required><option value="" selected disabled>Escolha</option>{% for chave, nome in formas_de_pagamento.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select></label>
+      <label class="c6">Quem vai receber *<input name="destinatario" maxlength="200" autocomplete="off" required></label>
+      <label class="c3">Parentesco *<input name="parentesco" maxlength="50" autocomplete="off" required></label>
+      <label class="c3">CPF de quem recebe<input name="destinatario_cpf" maxlength="14" inputmode="numeric" autocomplete="off" data-cpf></label>
+    </div>
+    <p class="erro" data-erro role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="botao secundario" data-fechar>Cancelar</button>
+      <button class="botao" data-confirma>Emitir</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dinheiro-entrega" class="janela-dinheiro" aria-labelledby="titulo-dinheiro-entrega">
+  <form>
+    <h2 id="titulo-dinheiro-entrega">Entrega do dinheiro de <span data-nome></span></h2>
+    <p class="din-numero"><strong data-autorizado></strong> para <strong data-para></strong></p>
+    <div class="grade"><label class="c3">Data da entrega *<input type="date" name="data" required></label></div>
+    <p class="erro" data-erro role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="botao secundario" data-fechar>Cancelar</button>
+      <button class="botao" data-confirma>Registrar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dinheiro-devolucao" class="janela-dinheiro" aria-labelledby="titulo-dinheiro-devolucao">
+  <form>
+    <h2 id="titulo-dinheiro-devolucao"><span data-editando hidden>Editar: </span>Devolução a <span data-nome></span></h2>
+    <p class="din-numero">Disponível: <strong data-disponivel></strong></p>
+    <div class="grade">
+      <label class="c3">Data *<input type="date" name="data" required></label>
+      <label class="c3">Valor (R$) *<input type="number" name="valor" step="0.01" min="0.01" inputmode="decimal" required></label>
+      <label class="c3">Como *
+        <select name="forma" required><option value="" selected disabled>Escolha</option>{% for chave, nome in formas_de_pagamento.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="erro" data-erro role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="botao secundario" data-fechar>Cancelar</button>
+      <button class="botao" data-confirma>Devolver</button>
+    </div>
+  </form>
+</dialog>

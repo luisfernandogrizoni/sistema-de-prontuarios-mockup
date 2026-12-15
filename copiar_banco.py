@@ -30,11 +30,11 @@ import banco
 from modelos import db
 
 RAIZ = Path(__file__).parent
-TABELAS_COPIADAS = ("pessoas", "internacoes", "parcelas", "relatorios_sociais", "fichas_saude",
+TABELAS_COPIADAS = ("pessoas", "internacoes", "parcelas", "movimentos_dinheiro", "itens_dinheiro", "relatorios_sociais", "fichas_saude",
                     "registros_enfermagem", "evolucoes_saude", "versoes_relatorios", "relatorios_alta", "notificacoes", "avisos_dispensados", "convenios",
                     "niveis_acesso", "permissoes_nivel", "funcionarios", "eventos_auditoria")   # ordem das chaves
 OPCIONAIS = {"relatorios_sociais", "fichas_saude", "registros_enfermagem", "evolucoes_saude", "versoes_relatorios", "relatorios_alta", "notificacoes",
-             "permissoes_nivel", "eventos_auditoria"}    # tabelas mais novas: um banco de origem antigo pode não tê-las (a cópia segue sem elas)
+             "permissoes_nivel", "eventos_auditoria", "movimentos_dinheiro", "itens_dinheiro"}    # tabelas mais novas: um banco de origem antigo pode não tê-las (a cópia segue sem elas)
 SEM_ID_SEQUENCIAL = {"avisos_dispensados", "permissoes_nivel"}   # a chave é um texto, não há sequência para acertar
 # Cadastros de fábrica: o sistema os cria sozinho ao subir, então um destino "vazio" já os tem. Não contam como dados
 # do destino, e a cópia sempre os substitui pelos da origem (se a origem for um banco antigo, sem eles, ficam os de fábrica

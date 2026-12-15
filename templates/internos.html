@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_voltar.html" import linha_voltar with context %}
+{% from "_abas_internos.html" import abas with context %}
 
 {% block titulo %}Lista de internos{% endblock %}
 
@@ -15,6 +16,7 @@
       <h1>Internos</h1>
     </div>
   </div>
+  {{ abas('internos') }}
 
   <div class="ferramentas">
     <div class="segmentado" id="filtro" role="group" aria-label="Situação">

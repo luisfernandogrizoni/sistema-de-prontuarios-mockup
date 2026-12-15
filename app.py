@@ -106,6 +106,7 @@ import contribuicoes
 import csrf
 import copia_externa
 import declaracoes
+import dinheiro
 import documentos
 import fichas
 import identidade
@@ -130,11 +131,11 @@ import versoes
 from avisos import dias_de_espera, gerar_avisos, tempo_decorrido
 from banco import arquivo_ultimo_backup
 from modelos import (ENVELOPE_RECEBIDO, FORMAS_DE_PAGAMENTO, STATUS, STATUS_INTERNACAO, STATUS_TRIAGEM, AvisoDispensado, Convenio, Funcionario,
-                     Internacao, NivelAcesso, Parcela, Pessoa, Usuario, db)
+                     Internacao, MovimentoDinheiro, NivelAcesso, Parcela, Pessoa, Usuario, db)
 from migracoes import migrar
 from prontuario import (calcular_idade, faixas_do_particular, fmt_data, fmt_reais, gerar_docx, ler_data, montar_documento,
                         previsao_termino)
-from validacao import avatar_da_pessoa, fmt_cep, fmt_cpf, fmt_hora, fmt_rg
+from validacao import avatar_da_pessoa, fmt_cep, fmt_cpf, fmt_hora, fmt_rg, normalizar_nome
 from vagas import gerar_vagas, totais
 
 app = Flask(__name__)
@@ -179,6 +180,7 @@ app.before_request(permissoes.exigir_permissao)     # depois do login: a rota pe
 app.after_request(autenticacao.cabecalhos_de_seguranca)
 app.after_request(csrf.cabecalhos)                  # política de conteúdo (CSP) e cabeçalhos que fecham o que o navegador não precisa
 app.jinja_env.globals.update(csrf_token=csrf.token, csp_nonce=csrf.nonce, dias_conectado=autenticacao.DURACAO_LEMBRADA.days, formas_de_pagamento=FORMAS_DE_PAGAMENTO)      # {{ csrf_token() }} nos formulários; {{ csp_nonce() }} nas tags de dentro da página
+app.jinja_env.filters.update(centavos=dinheiro.fmt, para_compra=dinheiro.compra_para_janela, para_edicao=dinheiro.edicao_para_janela)
 autenticacao.registrar_comandos(app)
 contas.registrar_comandos(app)
 def _e_administrador():
@@ -492,7 +494,7 @@ def csp_relatorio():
 def _avisos_de_quem_olha():
     """O quadro de avisos para quem está logado (avisos.py): a tela de Notificações mostra os avisos, e o Início só o número deles."""
     return gerar_avisos(_pode_servico_social(), contas.pendencias_da_conta(g.usuario), manutencao.avisos(app.instance_path) if _e_administrador() else (),
-                        pode_assinar_saude=_pode_assinar_saude(), sem_polo=_sem_polo() if _e_administrador() else ())
+                        pode_assinar_saude=_pode_assinar_saude(), sem_polo=_sem_polo() if _e_administrador() else (), pode_dinheiro=permissoes.pode("financeiro"))
 
 
 # ===================================================================== home
@@ -884,6 +886,7 @@ def ficha(id):
                            # as ações sobre a pessoa (admitir, dar baixa, registrar contato): as mesmas janelas das listas
                            convenios=catalogo.atual().para_escolher(""), motivos=servicos.MOTIVOS, hoje=hoje,
                            resultados=fila.RESULTADOS, com_retorno=sorted(fila.COM_RETORNO), status_triagem=[(s, STATUS[s]) for s in STATUS_TRIAGEM],
+                           din=dinheiro.resumo(p) if permissoes.pode("financeiro") else None,       # o dinheiro guardado: só de quem cuida do financeiro
                            sem_categoria=fila.SEM_CATEGORIA)
 
 
@@ -1056,6 +1059,155 @@ def excluir_parcela(id):
     auditoria.registrar("parcela.excluir", "internacao", internacao_id, pessoa_id)
     flash("Parcela excluída.")
     return redirect(url_for("ficha", id=internacao_id) + "#parcelas")
+
+
+# ============================================================== o dinheiro que os internos deixam guardado (dinheiro.py)
+def _ficha_do_dinheiro(pessoa):
+    """O prontuário da pessoa, aberto na aba Financeiro (onde está o cartão do dinheiro)."""
+    registros = pessoa.passagens or pessoa.registros
+    return url_for("ficha", id=registros[-1].id) + "#aba-financeiro" if registros else url_for("pagina_dinheiro")
+
+
+def _lancamento(id):
+    movimento = _buscar(MovimentoDinheiro, id)
+    return movimento if movimento.pessoa is not None else abort(404)          # o cadastro da pessoa está na lixeira
+
+
+def _voltar_do_dinheiro(pessoa):
+    return url_for("pagina_dinheiro") if request.values.get("de") == "lista" else _ficha_do_dinheiro(pessoa)
+
+
+def _lancar_no_dinheiro(acao, funcao, alvo):
+    """O que as janelas mandam (static/dinheiro.js): roda `funcao` (de dinheiro.py) e responde em JSON."""
+    dados = request.get_json(silent=True)
+    movimento, erros = funcao(alvo, dados if isinstance(dados, dict) else {}, _nome_de_quem_ligou(), relatorios.hoje_no_brasil())
+    if erros:
+        return jsonify(ok=False, erros=erros), 400
+    auditoria.registrar(acao, "pessoa", movimento.pessoa_id, movimento.pessoa_id)      # nunca o valor
+    return movimento
+
+
+@app.get("/internos/dinheiro")
+def pagina_dinheiro():
+    hoje = relatorios.hoje_no_brasil()
+    linhas = [dinheiro.resumo(p) | {"internado": dinheiro.internado(p)} for p in dinheiro.pessoas_com_dinheiro()]
+    linhas.sort(key=lambda r: not (r["saldo"].saldo or r["saldo"].reservado or r["internado"]))      # (ordem estável: por nome dentro de cada grupo)
+    aguardando = sorted((m for r in linhas for m in r["lancamentos"] if m.aguardando), key=lambda m: (m.data, m.id))
+    # quem pode deixar dinheiro: quem está internado e quem já tem lançamento
+    ativos = db.session.execute(db.select(Internacao).where(Internacao.status == "ativo")).scalars()
+    pessoas = {i.pessoa_id: i.pessoa for i in ativos if i.pessoa} | {r["pessoa"].id: r["pessoa"] for r in linhas}
+    escolhas = [dinheiro.para_janela(p) for p in sorted(pessoas.values(), key=lambda p: normalizar_nome(p.nome))]
+    return render_template("dinheiro.html", linhas=linhas, aguardando=aguardando, escolhas=escolhas, hoje=hoje,
+                           de_hoje=sum(1 for m in aguardando if m.data == hoje))
+
+
+@app.post("/pessoas/<int:id>/dinheiro/entrada")
+def dinheiro_entrada(id):
+    pessoa = _buscar(Pessoa, id)
+    r = _lancar_no_dinheiro("dinheiro.entrada", dinheiro.registrar_entrada, pessoa)
+    if isinstance(r, tuple):
+        return r
+    return jsonify(ok=True, mensagem=f"Anotado: {pessoa.nome} deixou {dinheiro.fmt(r.valor_centavos)}.")
+
+
+@app.post("/pessoas/<int:id>/dinheiro/autorizacao")
+def dinheiro_autorizar(id):
+    r = _lancar_no_dinheiro("dinheiro.autorizacao", dinheiro.autorizar, _buscar(Pessoa, id))
+    if isinstance(r, tuple):
+        return r
+    return jsonify(ok=True, documento=url_for("ver_dinheiro", id=r.id))
+
+
+@app.post("/pessoas/<int:id>/dinheiro/devolucao")
+def dinheiro_devolver(id):
+    r = _lancar_no_dinheiro("dinheiro.devolucao", dinheiro.devolver, _buscar(Pessoa, id))
+    if isinstance(r, tuple):
+        return r
+    return jsonify(ok=True, documento=url_for("ver_dinheiro", id=r.id))
+
+
+@app.post("/pessoas/<int:id>/dinheiro/familiar")
+def dinheiro_autorizar_entrega(id):
+    r = _lancar_no_dinheiro("dinheiro.autorizacao_entrega", dinheiro.autorizar_entrega, _buscar(Pessoa, id))
+    if isinstance(r, tuple):
+        return r
+    return jsonify(ok=True, documento=url_for("ver_dinheiro", id=r.id))
+
+
+@app.post("/dinheiro/<int:id>/entrega")
+def dinheiro_entrega(id):
+    r = _lancar_no_dinheiro("dinheiro.entrega", dinheiro.registrar_entrega, _lancamento(id))
+    if isinstance(r, tuple):
+        return r
+    return jsonify(ok=True, mensagem=f"Entrega registrada: {dinheiro.fmt(r.valor_centavos)} para {r.para_quem}.")
+
+
+@app.post("/dinheiro/<int:id>/compra")
+def dinheiro_compra(id):
+    r = _lancar_no_dinheiro("dinheiro.compra", dinheiro.registrar_compra, _lancamento(id))
+    if isinstance(r, tuple):
+        return r
+    return jsonify(ok=True, mensagem=f"Compra de {r.pessoa.nome} registrada: {dinheiro.fmt(r.gasto_centavos)}.")
+
+
+@app.post("/dinheiro/<int:id>/editar")
+def dinheiro_editar(id):
+    r = _lancar_no_dinheiro("dinheiro.corrigir", dinheiro.corrigir, _lancamento(id))
+    if isinstance(r, tuple):
+        return r
+    if r.tipo == "entrada":
+        return jsonify(ok=True, mensagem=f"Corrigido: {r.pessoa.nome} deixou {dinheiro.fmt(r.valor_centavos)}.")
+    return jsonify(ok=True, documento=url_for("ver_dinheiro", id=r.id))          # autorização (de gasto ou entrega) ou devolução: o papel novo, para assinar
+
+
+@app.post("/dinheiro/<int:id>/anular")
+def dinheiro_anular(id):
+    movimento = _lancamento(id)
+    erro = dinheiro.anular(movimento, _nome_de_quem_ligou())
+    if not erro:
+        auditoria.registrar("dinheiro.anular", "pessoa", movimento.pessoa_id, movimento.pessoa_id)
+    flash(erro or "Lançamento anulado.")
+    return redirect(_voltar_do_dinheiro(movimento.pessoa))
+
+
+def _papel_do_dinheiro(id):
+    """O lançamento que tem papel: as autorizações (para assinar) e o recibo de devolução."""
+    movimento = _lancamento(id)
+    return movimento if movimento.tipo in dinheiro.PAPEIS else abort(404)
+
+
+@app.get("/dinheiro/<int:id>/documento")
+def ver_dinheiro(id):
+    movimento = _papel_do_dinheiro(id)
+    avisos = [] if movimento.pessoa.cpf else ["CPF não informado no cadastro."]
+    if movimento.anulado_em:
+        avisos.append("Este lançamento foi anulado.")
+    return _mostrar(dinheiro.documento(movimento), url_for("baixar_dinheiro", id=id), _voltar_do_dinheiro(movimento.pessoa), avisos=avisos)
+
+
+@app.get("/dinheiro/<int:id>/documento.docx")
+def baixar_dinheiro(id):
+    return _baixar(dinheiro.documento(_papel_do_dinheiro(id)))
+
+
+def _autorizacoes_pedidas():
+    dia = ler_data(request.args.get("data", "")) or relatorios.hoje_no_brasil()
+    return dia, dinheiro.autorizacoes_do_dia(dia)
+
+
+@app.get("/internos/dinheiro/autorizacoes")
+def ver_autorizacoes_do_dia():
+    dia, autorizacoes = _autorizacoes_pedidas()
+    if not autorizacoes:
+        flash(f"Não há autorização em aberto em {fmt_data(dia)}.")
+        return redirect(url_for("pagina_dinheiro"))
+    return _mostrar(dinheiro.documento_do_dia(autorizacoes, dia), url_for("baixar_autorizacoes_do_dia", data=dia.isoformat()), url_for("pagina_dinheiro"))
+
+
+@app.get("/internos/dinheiro/autorizacoes.docx")
+def baixar_autorizacoes_do_dia():
+    dia, autorizacoes = _autorizacoes_pedidas()
+    return _baixar(dinheiro.documento_do_dia(autorizacoes, dia)) if autorizacoes else abort(404)
 
 
 # ============================================================== documentos
@@ -1668,6 +1820,10 @@ def apagar_anexo(id, anexo_id):
 def excluir_registro(id):
     internacao = _buscar(Internacao, id)
     nome, volta, pessoa_id = internacao.pessoa.nome, "lista_triagens" if internacao.e_triagem else "lista_internos", internacao.pessoa_id
+    motivo = dinheiro.impede_excluir(internacao)
+    if motivo:
+        flash(motivo)
+        return redirect(url_for("ficha", id=id))
     if request.form.get("acao") == "apagar":
         if not _e_administrador():
             flash("Só o administrador pode apagar um registro do banco.")

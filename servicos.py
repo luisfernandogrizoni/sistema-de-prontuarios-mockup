@@ -15,7 +15,7 @@ import relatorio_alta
 import servico_social
 import versoes
 from modelos import (ENVELOPE_PENDENTE, ENVELOPE_RECEBIDO, FORMAS_DE_PAGAMENTO, STATUS, STATUS_TRIAGEM, EvolucaoSaude, FichaSaude,
-                     Internacao, Parcela, Pessoa, RegistroEnfermagem, RelatorioAlta, RelatorioSocial, db)
+                     Internacao, MovimentoDinheiro, Parcela, Pessoa, RegistroEnfermagem, RelatorioAlta, RelatorioSocial, db)
 from prontuario import CONVENIO_A_DEFINIR, ler_data, ler_valor
 from relatorios import hoje_no_brasil
 from validacao import cpf_valido, fmt_cpf, ler_hora, normalizar_nome, rg_valido, so_digitos
@@ -427,7 +427,8 @@ def unificar(manter, remover):
     # todos os registros passam para o cadastro que fica, inclusive os excluídos (que `remover.internacoes` não enxerga):
     # um UPDATE direto, antes de apagar `remover`, para que nenhum fique apontando para um cadastro que deixou de existir
     db.session.execute(db.update(Internacao).where(Internacao.pessoa_id == remover.id).values(pessoa_id=manter.id))
-    db.session.expire(remover, ["internacoes"])
+    db.session.execute(db.update(MovimentoDinheiro).where(MovimentoDinheiro.pessoa_id == remover.id).values(pessoa_id=manter.id))   # o dinheiro guardado também
+    db.session.expire(remover, ["internacoes", "dinheiro"])
     db.session.delete(remover)
     db.session.commit()
 

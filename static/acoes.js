@@ -31,7 +31,8 @@ window.Acoes = (function () {
   const textoDosErros = resposta => Object.values((resposta && resposta.erros) || { geral: (resposta && resposta.erro) || SEM_RESPOSTA }).join(" ");
 
   // uma janela com formulário que envia sozinha: se o servidor recusar, o motivo aparece na própria janela, com o que foi digitado
-  function janela(id, preencher, endereco, extras) {
+  // `endereco` pode ser uma função (o destino depende do que se escolheu na janela); `montar(form)` monta o que se envia, quando os campos não bastam (listas)
+  function janela(id, preencher, endereco, extras, montar) {
     const dialogo = document.getElementById(id);
     const form = dialogo.querySelector("form");
     const erro = dialogo.querySelector("[data-erro]");
@@ -44,7 +45,8 @@ window.Acoes = (function () {
       const aoEnviar = async e => {
         e.preventDefault();
         confirmar.disabled = true;               // evita o clique duplo
-        const [ok, dados] = await enviar(endereco, { ...extras, ...Object.fromEntries(new FormData(form)) });
+        const corpo = montar ? montar(form) : { ...extras, ...Object.fromEntries(new FormData(form)) };
+        const [ok, dados] = await enviar(typeof endereco === "function" ? endereco(form) : endereco, corpo);
         confirmar.disabled = false;
         if (!ok) { erro.textContent = textoDosErros(dados); return; }
         resposta = dados;
@@ -134,5 +136,5 @@ window.Acoes = (function () {
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mostrarGuardado); else mostrarGuardado();
 
-  return { hojeIso, admitir, darBaixa, mudarSituacao, avisoDaSituacao, avisoDaBaixa, textoDosErros, nos, recarregarCom };
+  return { hojeIso, janela, admitir, darBaixa, mudarSituacao, avisoDaSituacao, avisoDaBaixa, textoDosErros, nos, recarregarCom };
 })();

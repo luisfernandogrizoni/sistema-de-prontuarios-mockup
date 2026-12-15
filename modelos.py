@@ -27,7 +27,7 @@ Os nomes das colunas são os mesmos dos campos dos formulários (name="..."):
 from datetime import date, datetime, time
 
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, String, Time, UniqueConstraint, event
+from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Integer, String, Time, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from prontuario import (calcular_idade, categoria_efetiva, classificar, fmt_data, fmt_reais, ler_data,
@@ -151,6 +151,9 @@ class Pessoa(CamposDeFormulario, db.Model):
 
     internacoes: Mapped[list["Internacao"]] = relationship(
         back_populates="pessoa", order_by="Internacao.id")
+    # o dinheiro que a pessoa deixou guardado (dinheiro.py): vai junto se o cadastro for apagado de vez
+    dinheiro: Mapped[list["MovimentoDinheiro"]] = relationship(
+        back_populates="pessoa", order_by="MovimentoDinheiro.id", cascade="all, delete-orphan")
 
     FORMAS = {"nome": "nome", "conjuge": "nome", "mae": "nome", "endereco": "local", "bairro": "local", "cidade": "local", "estado": "uf",
               "profissao": "frase", "religiao": "frase", "escolaridade": "frase", "estado_civil_outro": "frase"}
@@ -464,6 +467,64 @@ class Parcela(db.Model):
     def forma_txt(self):
         """"Dinheiro", "Pix" ou "" (parcela de antes de se registrar a forma)."""
         return FORMAS_DE_PAGAMENTO.get(self.forma, "")
+
+
+# =========================================================================
+class MovimentoDinheiro(db.Model):
+    """Um lançamento do dinheiro que um interno deixa guardado com a casa (dinheiro.py): uma "entrada" (o que foi deixado), uma "autorizacao" de gasto (itens com o
+    valor máximo de cada um, que a pessoa assina; depois se registra o que foi gasto de fato), uma "entrega" (autorização para entregar um valor a um familiar; depois se
+    registra a entrega) ou uma "devolucao". É da PESSOA, não de uma internação: o saldo continua
+    valendo se ela voltar. Valores em centavos (somar float erra). Nada se apaga pela tela: lançamento errado é anulado e continua à vista."""
+    __tablename__ = "movimentos_dinheiro"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey("pessoas.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(12))
+    data: Mapped[date] = mapped_column(Date)
+    valor_centavos: Mapped[int] = mapped_column(Integer, default=0)        # entrada e devolução: o valor; autorização: o total autorizado
+    forma: Mapped[str] = mapped_column(String(10), default="")             # entrada e devolução: "dinheiro" ou "pix"
+    observacao: Mapped[str] = mapped_column(String(200), default="")
+    disponivel_antes_centavos: Mapped[int] = mapped_column(Integer, default=0)   # o disponível antes deste lançamento: o papel impresso de novo sai igual
+    comprado_em: Mapped[date | None] = mapped_column(Date)                 # autorização de gasto ou de entrega: quando foi cumprida (vazio = aguardando)
+    registrado_por: Mapped[str] = mapped_column(String(120), default="")
+    comprado_por: Mapped[str] = mapped_column(String(120), default="")
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    anulado_em: Mapped[datetime | None] = mapped_column(DateTime)
+    anulado_por: Mapped[str] = mapped_column(String(120), default="")
+    destinatario: Mapped[str] = mapped_column(String(200), default="")      # entrega: o familiar que vai receber
+    parentesco: Mapped[str] = mapped_column(String(50), default="")
+    destinatario_cpf: Mapped[str] = mapped_column(String(20), default="")
+
+    pessoa: Mapped["Pessoa"] = relationship(back_populates="dinheiro")
+    itens: Mapped[list["ItemDinheiro"]] = relationship(order_by="ItemDinheiro.id", cascade="all, delete-orphan")
+
+    @property
+    def aguardando(self):
+        """Autorização de pé que ainda não foi cumprida (compra ou entrega sem registrar): o valor dela está reservado."""
+        return self.tipo in ("autorizacao", "entrega") and not self.anulado_em and not self.comprado_em
+
+    @property
+    def gasto_centavos(self):
+        """O que já saiu por esta autorização: o que os itens custaram, ou o valor entregue ao familiar."""
+        if not self.comprado_em:
+            return 0
+        return self.valor_centavos if self.tipo == "entrega" else sum(i.gasto_centavos or 0 for i in self.itens)
+
+    @property
+    def para_quem(self):
+        """"Maria da Silva (mãe)", na entrega a familiar."""
+        return f"{self.destinatario} ({self.parentesco.lower()})" if self.destinatario else ""
+
+
+class ItemDinheiro(db.Model):
+    """Um item de uma autorização: o que vai ser comprado, até quanto, e (depois da compra) quanto custou."""
+    __tablename__ = "itens_dinheiro"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    movimento_id: Mapped[int] = mapped_column(ForeignKey("movimentos_dinheiro.id"), index=True)
+    descricao: Mapped[str] = mapped_column(String(120))
+    valor_centavos: Mapped[int] = mapped_column(Integer)
+    gasto_centavos: Mapped[int | None] = mapped_column(Integer)
 
 
 # =========================================================================

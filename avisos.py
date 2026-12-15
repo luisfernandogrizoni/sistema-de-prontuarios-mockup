@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 from flask import current_app, url_for
 
 import copia_externa
+import dinheiro
 import ficha_saude
 import relatorio_alta
 import servico_social
@@ -35,6 +36,7 @@ CATEGORIA_SAUDE = "Ficha de saúde a finalizar"                  # a pessoa foi 
 PRAZO_FICHA_DE_SAUDE_DIAS = 15
 CATEGORIA_ALTA = "Relatório de alta a escrever"           # a pessoa recebeu baixa e a assistente social ainda não finalizou o relatório de alta (só ela e o administrador veem)
 CATEGORIA_POLOS = "Polos"                                 # funcionários com acesso ainda sem polo (só o administrador vê)
+CATEGORIA_DINHEIRO = "Dinheiro de interno a devolver"     # saiu da casa e ainda tem dinheiro guardado (só quem cuida do financeiro vê)
 
 # No servidor do escritório (servidor.py), o backup diário (backup.py) anota quando terminou. Passou deste
 # prazo sem backup, o quadro avisa. 3 dias cobrem um fim de semana prolongado com o computador desligado.
@@ -70,7 +72,7 @@ def tempo_decorrido(dias):
     return "hoje" if dias == 0 else f"há {dias} dia{'' if dias == 1 else 's'}"
 
 
-def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_assinar_saude=False, sem_polo=()):
+def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_assinar_saude=False, sem_polo=(), pode_dinheiro=False):
     """`pode_servico_social`: quem olha é do Serviço Social (ou administrador); só para ele o aviso do acolhimento social
     leva direto ao formulário (os outros vão à ficha, onde veem se já foi feito, sem o conteúdo). `pode_assinar_saude`: quem olha é a enfermeira (assina
     a ficha de saúde); só para ela aparece o aviso das fichas de saúde a finalizar. `pode_servico_social` também decide quem vê a cobrança do relatório de alta.
@@ -99,6 +101,8 @@ def gerar_avisos(pode_servico_social=False, da_conta=(), de_manutencao=(), pode_
     pendentes = sorted((i for i in internacoes if i.status == "inativo" and i.envelope == ENVELOPE_PENDENTE),
                        key=lambda i: (i.termino or date.max, i.id))
     avisos.extend(_aviso_do_envelope(i, hoje_no_brasil()) for i in pendentes)
+    if pode_dinheiro:
+        avisos.extend(_aviso_do_dinheiro(p, s) for p, s in dinheiro.a_devolver())
 
     for i in internacoes:
         nome = i.pessoa.nome
@@ -258,6 +262,14 @@ def dias_de_espera(internacao, hoje=None):
         return None, False
     dias = max(((hoje or hoje_no_brasil()) - internacao.termino).days, 0)
     return dias, dias > PRAZO_ENVELOPE_DIAS
+
+
+def _aviso_do_dinheiro(pessoa, saldo):
+    """Quem saiu e deixou dinheiro: leva ao prontuário, na aba Financeiro, onde se registra a compra que falta e a devolução."""
+    ultima = (pessoa.passagens or pessoa.registros)[-1]
+    falta = " (há compra sem registrar)" if saldo.reservado else ""
+    return Aviso(CATEGORIA_DINHEIRO, f"{pessoa.nome} saiu e tem {dinheiro.fmt(saldo.saldo)} guardado{falta}.",
+                 _ficha(ultima) + "#aba-financeiro", f"dinheiro:{pessoa.id}", dispensavel=False)
 
 
 def _aviso_do_envelope(i, hoje):

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_voltar.html" import linha_voltar with context %}
+{% from "_abas_internos.html" import abas with context %}
+{% from "_dinheiro.html" import acoes_da_pessoa, lancamento with context %}
+{#
+  O dinheiro que os internos deixam guardado (dinheiro.py): as autorizações que ainda aguardam a compra e o saldo de cada um. O mesmo que se faz no
+  prontuário (aba Financeiro) se faz daqui, nas mesmas janelas. Variáveis: linhas (dinheiro.resumo de quem tem lançamento, mais `internado`),
+  aguardando (autorizações sem a compra), de_hoje (quantas são de hoje), escolhas (quem pode deixar dinheiro), hoje.
+#}
+{% block titulo %}Dinheiro dos internos{% endblock %}
+
+{% block conteudo %}
+<main class="largo">
+  {{ linha_voltar(url_for('home')) }}
+  <div class="pagina-topo">
+    <div class="titulo">
+      <h1>Dinheiro dos internos</h1>
+    </div>
+    <button type="button" class="botao" data-dinheiro="entrada"><svg class="icone"><use href="#i-mais"/></svg>Dinheiro deixado</button>
+  </div>
+  {{ abas('dinheiro') }}
+
+  {% with msgs = get_flashed_messages() %}
+    {% if msgs %}<ul class="mensagens">{% for m in msgs %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% endwith %}
+  <div id="aviso" class="aviso" role="status" hidden></div>
+
+  {% if aguardando %}
+  <section class="din-quadro" aria-labelledby="titulo-aguardando">
+    <header>
+      <h2 id="titulo-aguardando">Autorizações em aberto</h2>
+      {% if de_hoje %}<a class="botao secundario pequeno" href="{{ url_for('ver_autorizacoes_do_dia') }}"><svg class="icone"><use href="#i-impressora"/></svg>Imprimir as de hoje ({{ de_hoje }})</a>{% endif %}
+    </header>
+    <ul class="din-lista">{% for m in aguardando %}{{ lancamento(m, 'lista', com_nome=true) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  <section class="din-quadro" aria-labelledby="titulo-saldos">
+    <header><h2 id="titulo-saldos">Saldo de cada um</h2></header>
+    <ul class="din-lista">
+      {% for r in linhas %}
+      <li class="din-linha">
+        <div class="din-info">
+          <strong><a href="{{ url_for('prontuario_da_pessoa', id=r.pessoa.id) }}#aba-financeiro">{{ r.pessoa.nome }}</a></strong>
+          <div class="din-detalhe">
+            {% if not r.internado %}<span class="selo inativo">Não está internado</span>{% endif %}
+            <span>guardado {{ r.saldo.saldo | centavos }}</span>
+            {% if r.saldo.reservado %}<span>reservado {{ r.saldo.reservado | centavos }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="din-valor">{{ r.saldo.disponivel | centavos }}<small>disponível</small></div>
+        <div class="din-acoes">{{ acoes_da_pessoa(r) }}</div>
+      </li>
+      {% else %}
+      <li class="din-linha"><div class="din-info">Nenhum dinheiro guardado.</div></li>
+      {% endfor %}
+    </ul>
+  </section>
+</main>
+
+{% include "_janelas_dinheiro.html" %}
+<script src="{{ url_for('static', filename='acoes.js') }}"></script>
+<script src="{{ url_for('static', filename='dinheiro.js') }}"></script>
+{% endblock %}

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_voltar.html" import linha_voltar with context %}
 {% from "_cartao.html" import cartao, dados %}
+{% from "_dinheiro.html" import acoes_da_pessoa, lancamento, saldos with context %}
 {#
   O prontuário da PESSOA, numa página só: o cabeçalho de identidade e, embaixo, as ABAS por função (Resumo, Dados pessoais, Serviço Social, Saúde, Financeiro,
   Imprimir e Escaneados). Quem teve mais de uma passagem (ou uma triagem) vê, entre o cabeçalho e as abas, a faixa de passagens: escolher uma troca o cabeçalho e as
@@ -420,6 +421,16 @@
               </div>
               <div class="area-acoes"><a class="botao pequeno secundario" href="#aba-financeiro">Abrir</a></div>
             </div>
+            {% if din and (n_passagens or din.lancamentos) %}
+            <div class="area-linha">
+              <div class="area-info">
+                <span class="icone-secao tom-turquesa" aria-hidden="true"><svg class="icone"><use href="#i-moeda"/></svg></span>
+                <div><strong>Dinheiro guardado</strong><div class="situacao"><span>{{ din.saldo.saldo | centavos }}</span>
+                  {% if din.saldo.reservado %}<span class="selo lista_espera">Autorização em aberto</span>{% endif %}</div></div>
+              </div>
+              <div class="area-acoes din-botoes"><a class="botao pequeno secundario" href="#{{ pre }}dinheiro">Abrir</a>{{ acoes_da_pessoa(din) }}</div>
+            </div>
+            {% endif %}
             {% if tem_escaneados %}
             <div class="area-linha">
               <div class="area-info">
@@ -629,6 +640,17 @@
             </details>
             {% endif %}
           {% endcall %}
+
+          {# o dinheiro que a pessoa deixa guardado é dela, não de uma passagem: o mesmo cartão em todas (dinheiro.py) #}
+          {% if din and (n_passagens or din.lancamentos) %}
+          {% call cartao('Dinheiro guardado', 'moeda', 'turquesa', id=pre ~ 'dinheiro') %}
+            {% if din.lancamentos %}{{ saldos(din.saldo) }}{% else %}<p class="nao-informado">Nenhum dinheiro guardado.</p>{% endif %}
+            <div class="din-botoes"{{ ' style="margin-bottom: 8px;"' | safe if din.lancamentos else ' style="margin-top: 12px;"' | safe }}>{{ acoes_da_pessoa(din) }}</div>
+            {% set valendo = din.lancamentos | rejectattr('anulado_em') | list %}{% set anulados = din.lancamentos | selectattr('anulado_em') | list %}
+            {% if valendo %}<ul class="din-lista">{% for m in valendo %}{{ lancamento(m, 'ficha') }}{% endfor %}</ul>{% endif %}
+            {% if anulados %}<details class="din-anulados"><summary>Anulados ({{ anulados | length }})</summary><ul class="din-lista">{% for m in anulados %}{{ lancamento(m, 'ficha') }}{% endfor %}</ul></details>{% endif %}
+          {% endcall %}
+          {% endif %}
         </div>
         <aside class="coluna-lateral">
           {% call cartao('Contribuição', 'moeda', 'verde') %}
@@ -817,7 +839,9 @@
 {% include "_janela_admitir.html" %}
 {% include "_janela_baixa.html" %}
 {% include "_janela_contato.html" %}
+{% if din %}{% include "_janelas_dinheiro.html" %}{% endif %}
 <script src="{{ url_for('static', filename='acoes.js') }}"></script>
+{% if din %}<script src="{{ url_for('static', filename='dinheiro.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='impressao.js') }}"></script>      {# a caixa "para imprimir" e o preview (static/impressao.js, o mesmo da página de Relatórios) #}
 <script nonce="{{ csp_nonce() }}">
   (function () {

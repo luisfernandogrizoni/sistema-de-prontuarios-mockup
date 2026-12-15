@@ -30,7 +30,7 @@ from flask import g, has_request_context, request
 from sqlalchemy import distinct, func
 
 import exclusao
-from modelos import Evento, Funcionario, Internacao, Pessoa, db
+from modelos import Evento, Funcionario, Internacao, MovimentoDinheiro, Pessoa, db
 from validacao import normalizar_nome
 
 log = logging.getLogger(__name__)
@@ -98,6 +98,14 @@ ACOES = {
     "parcela.lancar": ("alteracao", "Lançou uma parcela"),
     "parcela.excluir": ("alteracao", "Excluiu uma parcela"),
     "parcela.forma": ("alteracao", "Mudou a forma de pagamento de uma parcela"),
+    "dinheiro.entrada": ("alteracao", "Anotou dinheiro que um interno deixou guardado"),
+    "dinheiro.autorizacao": ("alteracao", "Emitiu uma autorização de gasto do dinheiro de um interno"),
+    "dinheiro.compra": ("alteracao", "Registrou a compra feita com o dinheiro de um interno"),
+    "dinheiro.autorizacao_entrega": ("alteracao", "Emitiu uma autorização para entregar dinheiro de um interno a um familiar"),
+    "dinheiro.entrega": ("alteracao", "Registrou a entrega de dinheiro de um interno a um familiar"),
+    "dinheiro.devolucao": ("alteracao", "Anotou a devolução do dinheiro de um interno"),
+    "dinheiro.corrigir": ("alteracao", "Editou um lançamento do dinheiro de um interno"),
+    "dinheiro.anular": ("alteracao", "Anulou um lançamento do dinheiro de um interno"),
     "pessoa.unificar": ("alteracao", "Unificou dois cadastros"),
     "registro.excluir": ("alteracao", "Excluiu um registro (foi para a lixeira)"),
     "registro.restaurar": ("alteracao", "Restaurou um registro da lixeira"),
@@ -185,6 +193,12 @@ def _da_internacao(acao, detalhe=""):
     return (acao, "internacao", id_, internacao.pessoa_id if internacao else None, detalhe)
 
 
+def _do_dinheiro(acao):
+    """O papel de um lançamento do dinheiro guardado (autorização ou recibo): de quem é."""
+    movimento = db.session.get(MovimentoDinheiro, (request.view_args or {}).get("id"))
+    return (acao, "pessoa", movimento.pessoa_id, movimento.pessoa_id, "autorização ou recibo do dinheiro guardado") if movimento else None
+
+
 def _nome_do_relatorio():
     """O relatório do histórico de versões que está sendo aberto, em palavras."""
     return {"social": "acolhimento social", "alta": "relatório de alta"}.get((request.view_args or {}).get("tipo"), "ficha de saúde")
@@ -229,6 +243,11 @@ LEITURAS = {
     "api_triagens": lambda: ("ver.lista", "", None, None, "triagens"),
     "pagina_fila": lambda: ("ver.lista", "", None, None, "lista de espera"),
     "api_internos": lambda: ("ver.lista", "", None, None, "internos"),
+    "pagina_dinheiro": lambda: ("ver.lista", "", None, None, "dinheiro dos internos"),
+    "ver_dinheiro": lambda: _do_dinheiro("doc.ver"),
+    "baixar_dinheiro": lambda: _do_dinheiro("doc.baixar"),
+    "ver_autorizacoes_do_dia": lambda: ("doc.ver", "", None, None, "autorizações de gasto do dia"),
+    "baixar_autorizacoes_do_dia": lambda: ("doc.baixar", "", None, None, "autorizações de gasto do dia"),
     "api_internos_busca": lambda: _leitura_da_lista("internos · com busca" if request.args.get("q", "").strip() else "internos"),
     "api_pessoas": lambda: ("busca.pessoa", "", None, None, ""),
     "lixeira": lambda: ("ver.lixeira", "", None, None, ""),
@@ -243,7 +262,7 @@ LEITURAS = {
 # registradas no ponto exato em que a ação deu certo (app.py, autenticacao.py, permissoes.py)
 EXPLICITAS = {
     "login", "sair", "alterar_senha", "aviso_ciente", "unificar_pessoas", "salvar_triagem", "mudar_status", "registrar_contato_fila", "mover_na_fila", "internar_da_triagem", "baixa_interno", "registrar_envelope",
-    "gerar", "lancar_parcela", "excluir_parcela", "mudar_forma_da_parcela", "excluir_registro", "restaurar_registro", "apagar_registro",
+    "gerar", "lancar_parcela", "excluir_parcela", "mudar_forma_da_parcela", "dinheiro_entrada", "dinheiro_autorizar", "dinheiro_devolver", "dinheiro_compra", "dinheiro_anular", "dinheiro_editar", "dinheiro_autorizar_entrega", "dinheiro_entrega", "excluir_registro", "restaurar_registro", "apagar_registro",
     "novo_convenio", "editar_convenio", "novo_funcionario", "novo_nivel", "editar_nivel", "mover_nivel", "salvar_permissoes",
     "pagina_auditoria", "exportar_auditoria", "login_codigo", "esqueci_senha", "redefinir_senha", "enviar_codigo_email", "confirmar_email",
     "ativar_autenticador", "desativar_autenticador", "marcar_revisao", "descartar_rascunho", "marcar_conferido",

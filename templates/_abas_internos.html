@@ -1,0 +1,11 @@
+{# A lista de internos e o dinheiro que eles deixam guardado (dinheiro.py). `atual` = 'internos' ou 'dinheiro'. Só quem cuida do financeiro vê as duas. #}
+{% macro abas(atual) -%}
+{% if pode('financeiro') %}
+<div class="ferramentas">
+  <div class="segmentado" role="group" aria-label="Internos e dinheiro guardado">
+    <a href="{{ url_for('lista_internos') }}" class="{{ 'ativo' if atual == 'internos' }}"><svg class="icone"><use href="#i-usuarios"/></svg>Internos</a>
+    <a href="{{ url_for('pagina_dinheiro') }}" class="{{ 'ativo' if atual == 'dinheiro' }}"><svg class="icone"><use href="#i-moeda"/></svg>Dinheiro guardado</a>
+  </div>
+</div>
+{% endif %}
+{%- endmacro %}

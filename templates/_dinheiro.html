@@ -1,0 +1,81 @@
+{#
+  As peças do dinheiro guardado (dinheiro.py) que o prontuário (aba Financeiro) e a tela "Dinheiro guardado" usam do mesmo jeito. As janelas são
+  templates/_janelas_dinheiro.html e quem as abre é static/dinheiro.js (botões com data-dinheiro). `de`: "lista" quando quem mostra é a tela do dinheiro
+  (o papel e o "anular" voltam para ela), "ficha" no prontuário. Só entra na página de quem tem a permissão `financeiro`.
+#}
+
+{# o que se faz com o dinheiro de uma pessoa: o principal é a autorização (ou, sem saldo, anotar o que foi deixado) #}
+{% macro acoes_da_pessoa(r) -%}
+  {% set dados = r.janela | tojson %}
+  {% if r.saldo.disponivel > 0 %}
+    <button type="button" class="botao suave pequeno" data-dinheiro="autorizacao" data-pessoa='{{ dados }}'>Nova autorização</button>
+    <details class="mais"><summary class="botao secundario pequeno" aria-label="Mais ações do dinheiro de {{ r.pessoa.nome }}"><svg class="icone"><use href="#i-pontos"/></svg></summary>
+      <div class="menu-mais">
+        <button type="button" data-dinheiro="familiar" data-pessoa='{{ dados }}'><svg class="icone"><use href="#i-usuario"/></svg>Entregar a um familiar</button>
+        <button type="button" data-dinheiro="entrada" data-pessoa='{{ dados }}'><svg class="icone"><use href="#i-mais"/></svg>Dinheiro deixado</button>
+        <button type="button" data-dinheiro="devolucao" data-pessoa='{{ dados }}'><svg class="icone"><use href="#i-saida"/></svg>Devolver o dinheiro</button>
+      </div></details>
+  {% else %}
+    <button type="button" class="botao suave pequeno" data-dinheiro="entrada" data-pessoa='{{ dados }}'>Dinheiro deixado</button>
+  {% endif %}
+{%- endmacro %}
+
+{# um lançamento, numa linha: o que é, os itens, o valor e o que ainda se pode fazer com ele #}
+{% macro lancamento(m, de='ficha', com_nome=false) -%}
+<li class="din-linha{{ ' anulado' if m.anulado_em }}">
+  <div class="din-info">
+    <strong>
+      {%- if com_nome %}<a href="{{ url_for('prontuario_da_pessoa', id=m.pessoa_id) }}#aba-financeiro">{{ m.pessoa.nome }}</a>
+      {%- elif m.tipo == 'entrada' %}Dinheiro deixado
+      {%- elif m.tipo == 'devolucao' %}Devolução
+      {%- elif m.tipo == 'entrega' %}Entrega a familiar nº {{ m.id }}
+      {%- else %}Autorização nº {{ m.id }}{% endif %}</strong>
+    <div class="din-detalhe">
+      <span>{{ m.data | data }}</span>
+      {% if com_nome %}<span>{{ 'Entrega a familiar' if m.tipo == 'entrega' else 'Autorização' }} nº {{ m.id }}</span>{% endif %}
+      {% if m.destinatario %}<span>para {{ m.para_quem }}</span>{% endif %}
+      {% if m.forma %}<span class="forma-pgto {{ m.forma }}">{{ formas_de_pagamento[m.forma] }}</span>{% endif %}
+      {% if m.observacao %}<span>{{ m.observacao }}</span>{% endif %}
+      {% if m.aguardando %}<span class="selo lista_espera">Aguardando a {{ 'entrega' if m.tipo == 'entrega' else 'compra' }}</span>{% endif %}
+      {% if m.comprado_em and not m.anulado_em %}<span>{{ 'entregue' if m.tipo == 'entrega' else 'comprado' }} em {{ m.comprado_em | data }}</span>{% endif %}
+      {% if m.anulado_em %}<span>Anulado em {{ m.anulado_em | data }}{{ ' por ' ~ m.anulado_por if m.anulado_por }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="din-valor {{ 'entra' if m.tipo == 'entrada' else ('reservado' if m.aguardando else 'sai') }}">
+    {%- if m.tipo == 'entrada' %}+ {{ m.valor_centavos | centavos }}
+    {%- elif m.tipo == 'devolucao' %}− {{ m.valor_centavos | centavos }}
+    {%- elif m.tipo == 'entrega' %}{{ '− ' if m.comprado_em }}{{ m.valor_centavos | centavos }}
+    {%- elif m.comprado_em %}− {{ m.gasto_centavos | centavos }}<small>autorizado {{ m.valor_centavos | centavos }}</small>
+    {%- else %}até {{ m.valor_centavos | centavos }}{% endif -%}
+  </div>
+  <div class="din-acoes">
+    {% if not m.anulado_em %}
+      {% if m.aguardando %}<button type="button" class="botao suave pequeno" data-dinheiro="{{ 'entrega' if m.tipo == 'entrega' else 'compra' }}" data-pessoa='{{ m | para_compra | tojson }}'>Registrar {{ 'entrega' if m.tipo == 'entrega' else 'compra' }}</button>{% endif %}
+      <details class="mais"><summary class="botao secundario pequeno" aria-label="Mais ações deste lançamento"><svg class="icone"><use href="#i-pontos"/></svg></summary>
+        <div class="menu-mais">
+          {% if m.tipo != 'entrada' %}<a href="{{ url_for('ver_dinheiro', id=m.id, de=de) }}"><svg class="icone"><use href="#i-impressora"/></svg>Imprimir {{ 'o recibo' if m.tipo == 'devolucao' else 'a autorização' }}</a>{% endif %}
+          {% if m.comprado_em %}<button type="button" data-dinheiro="{{ 'entrega' if m.tipo == 'entrega' else 'compra' }}" data-pessoa='{{ m | para_compra | tojson }}'><svg class="icone"><use href="#i-lapis"/></svg>Editar a {{ 'entrega' if m.tipo == 'entrega' else 'compra' }}</button>
+          {% else %}<button type="button" data-dinheiro="editar" data-pessoa='{{ m | para_edicao | tojson }}'><svg class="icone"><use href="#i-lapis"/></svg>Editar</button>{% endif %}
+          <form method="post" action="{{ url_for('dinheiro_anular', id=m.id) }}"
+                data-confirmar="{{ 'Cancelar esta autorização' if m.aguardando else 'Anular este lançamento' }} de {{ m.pessoa.nome }}?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="de" value="{{ de }}">
+            <button class="item-perigo"><svg class="icone"><use href="#i-fechar"/></svg>{{ 'Cancelar' if m.aguardando else 'Anular' }}</button>
+          </form>
+        </div></details>
+    {% endif %}
+  </div>
+  {% if m.itens %}
+  <ul class="din-itens-lidos">
+    {% for i in m.itens %}<li><span>{{ i.descricao }}</span><span>{{ (i.gasto_centavos if m.comprado_em else i.valor_centavos) | centavos }}</span></li>{% endfor %}
+  </ul>
+  {% endif %}
+</li>
+{%- endmacro %}
+
+{% macro saldos(s) -%}
+<dl class="din-saldos">
+  <div><dt>Guardado</dt><dd>{{ s.saldo | centavos }}</dd></div>
+  <div><dt>Reservado</dt><dd>{{ s.reservado | centavos }}</dd></div>
+  <div class="destaque"><dt>Disponível</dt><dd>{{ s.disponivel | centavos }}</dd></div>
+</dl>
+{%- endmacro %}

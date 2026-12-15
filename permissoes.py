@@ -72,7 +72,7 @@ GRUPOS = (
         Permissao("baixa", "Dar baixa", "Saída do interno; só a enfermeira(o) do polo Saúde (o Escritório não)"),
         Permissao("envelope", "Anotar a chegada do prontuário em papel", "O envelope que volta da casa de acolhida; o polo Escritório"),
         Permissao("anexar", "Anexar e remover documentos escaneados", "O PDF do documento físico assinado, no cartão Documentos escaneados da ficha, vinculado a uma área; quem vê segue o sigilo da área (Serviço Social, Saúde, Financeiro); só o administrador apaga de vez"),
-        Permissao("financeiro", "Lançar e excluir parcelas e ver o que entrou", "Contribuição de cada internação; o bloco \"Contribuições do mês\" do Início e o relatório de contribuições do ano"),
+        Permissao("financeiro", "Lançar parcelas, ver o que entrou e cuidar do dinheiro dos internos", "Contribuição de cada internação; o bloco \"Contribuições do mês\" do Início e o relatório de contribuições do ano; o dinheiro que os internos deixam guardado (autorizações, compras, entrega a familiar e devolução)"),
         Permissao("excluir", "Excluir registros", "Vão para a lixeira; só o administrador apaga de vez"),
         Permissao("unificar", "Unificar cadastros duplicados", "Junta duas fichas da mesma pessoa", padrao=0),
     )),
@@ -280,6 +280,8 @@ REGRAS = {
     "ver_anexo": "ver", "baixar_anexo": "ver", "enviar_anexo": "anexar", "remover_anexo": "anexar", "mudar_area_do_anexo": "anexar",       # (ver e baixar: o sigilo da área do documento é conferido na rota)
     "restaurar_anexo": "lixeira", "apagar_anexo": "lixeira",
     "lancar_parcela": "financeiro", "excluir_parcela": "financeiro", "mudar_forma_da_parcela": "financeiro",
+    "pagina_dinheiro": "financeiro", "dinheiro_entrada": "financeiro", "dinheiro_autorizar": "financeiro", "dinheiro_devolver": "financeiro", "dinheiro_compra": "financeiro",
+    "dinheiro_anular": "financeiro", "dinheiro_editar": "financeiro", "dinheiro_autorizar_entrega": "financeiro", "dinheiro_entrega": "financeiro", "ver_dinheiro": "financeiro", "baixar_dinheiro": "financeiro", "ver_autorizacoes_do_dia": "financeiro", "baixar_autorizacoes_do_dia": "financeiro",
     "excluir_registro": "excluir", "unificar_pessoas": "unificar",
 
     "cadastros": "cadastros", "lista_convenios": "cadastros", "novo_convenio": "cadastros", "editar_convenio": "cadastros",

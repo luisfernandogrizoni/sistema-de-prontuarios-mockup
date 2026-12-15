@@ -155,7 +155,7 @@ Pedido do usuário (2026-12-08): "preciso que o sistema pareça se comunicar com
   coluna lateral vem primeiro. Tela de leitura com duas colunas usa `main.largo`, para ficar alinhada às listas.
 - **O prontuário é da PESSOA, numa página só, com ABAS por função** (`templates/ficha.html`, endereço `/internacoes/<id>` ou `/pessoas/<id>/prontuario`): o **cabeçalho de identidade** ("Prontuário nº N ·
   passagem X de Y") e, embaixo, as abas: **Resumo** (a internação, o responsável e em que pé está cada área, com "Abrir" para a aba dela), **Dados pessoais**, **Serviço Social** (acolhimento e,
-  de quem recebeu baixa, o relatório de alta), **Saúde** (ficha de saúde, registros de enfermagem, evolução; só de quem já foi internado), **Financeiro** (parcelas e contribuição), **Imprimir** e
+  de quem recebeu baixa, o relatório de alta), **Saúde** (ficha de saúde, registros de enfermagem, evolução; só de quem já foi internado), **Financeiro** (parcelas, contribuição e o dinheiro guardado), **Imprimir** e
   **Escaneados**. Quem tem mais de uma passagem (ou uma triagem) vê, entre o cabeçalho e as abas, a **faixa de passagens**: escolher uma troca o cabeçalho e as abas para os da passagem escolhida,
   **sem sair da página** (cada passagem é uma "visão" `.visao` já na página; a do endereço aberto sai à mostra e o endereço passa a ser o da escolhida). A aba aberta fica no endereço (`#aba-social`)
   e é lembrada por pessoa na sessão (salvar um relatório volta à mesma aba). As âncoras antigas (`#acolhimento`, `#saude`, `#alta`, `#parcelas`, `#escaneados`, `#envelope`) valem para a passagem do

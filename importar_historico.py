@@ -451,6 +451,8 @@ def mexida(i):
                         ("versoes_relatorios", "histórico de versões"), ("notificacoes", "notificações")):
         if getattr(i, rel):
             motivos.append(rotulo)
+    if i.pessoa.dinheiro:
+        motivos.append("dinheiro guardado")
     if (i.atualizado_em - i.criado_em).total_seconds() > 60 or (i.pessoa.atualizado_em - i.pessoa.criado_em).total_seconds() > 60:
         motivos.append("foi editado depois de importado")
     return motivos

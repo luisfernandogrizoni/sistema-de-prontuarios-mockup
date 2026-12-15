@@ -144,6 +144,13 @@ def migrar(db):
         db.session.execute(text("ALTER TABLE parcelas ADD COLUMN forma VARCHAR(10) NOT NULL DEFAULT ''"))
         db.session.commit()
 
+    # 6l) dinheiro guardado: a autorização de entrega a um familiar diz quem recebe
+    if "destinatario" not in _colunas(db, "movimentos_dinheiro"):
+        db.session.execute(text("ALTER TABLE movimentos_dinheiro ADD COLUMN destinatario VARCHAR(200) NOT NULL DEFAULT ''"))
+        db.session.execute(text("ALTER TABLE movimentos_dinheiro ADD COLUMN parentesco VARCHAR(50) NOT NULL DEFAULT ''"))
+        db.session.execute(text("ALTER TABLE movimentos_dinheiro ADD COLUMN destinatario_cpf VARCHAR(20) NOT NULL DEFAULT ''"))
+        db.session.commit()
+
     # 6) o relatório de rejeição virou o parecer do acolhimento social: o que já foi escrito passa para lá
     _rejeicoes_para_o_acolhimento(db)
 
